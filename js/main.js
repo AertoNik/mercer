@@ -66,7 +66,7 @@ function header() {
   let v = coverInfo()
   $('header').innerHTML =
     `<span><i aria-hidden="true" class="signal"></i><b>MERCER</b></span><span>✓ ${v.done}/${v.total}</span><span>${v.time}${db.settings.format === '12' ? (new Date().getHours() < 12 ? ' AM' : ' PM') : ''}<i class="battery" aria-hidden="true"></i></span>`
-  document.body.classList.toggle('wall', db.settings.wall)
+  Catalog.decorate(here().prefs || db.settings)
   document.body.classList.toggle('platinum', db.settings.phone === 'platinum')
   document.body.classList.toggle('burgundy', db.settings.theme)
   document.body.classList.toggle('reduce', db.settings.reduce)
@@ -84,11 +84,13 @@ function layout(heading, html, center = 'Выбрать', action = 'first', sub 
   page.scrollTop = here().scroll || 0
 }
 function go(id, extra = {}) {
+  toast('')
   here().scroll = page.scrollTop
   path.push({ id, ...extra })
   render()
 }
 function home() {
+  toast('')
   path = [{ id: 'home' }]
   render()
 }
@@ -113,10 +115,10 @@ function render() {
       `<div class="grid">${names.map((s, i) => act(`<span>${s}</span>`, 'go:' + routes[i], i === selected ? 'selected' : '')).join('')}</div><div class="menuLine">${esc(new Date().toLocaleDateString('ru', { weekday: 'long', day: 'numeric', month: 'long' }))}</div>`,
       'Выбрать',
       'select',
-      'OS 1.0',
+      phoneNames[db.settings.phone],
     )
     page.querySelectorAll('.grid button').forEach((b, i) => b.prepend(icons[i]))
-  } else if (!organizerView(h) && !financeView(h)) settingsView(h)
+  } else if (!Catalog.view(h) && !organizerView(h) && !financeView(h)) settingsView(h)
 }
 function choose(k) {
   if (k === 'menu' || k === '0') path = [{ id: 'home' }]
@@ -161,6 +163,7 @@ async function dispatch(key) {
     path = [{ id: 'home' }]
     return Phone.transition('out')
   }
+  if (await Catalog.handle(a, b, c)) return
   if (await organizerAction(a, b, c)) return
   if (await financeAction(a, b, c)) return
   await settingsAction(a, b, c)
@@ -203,6 +206,12 @@ page.oninput = (e) => {
   if (e.target.name === 'repeat') $('#customDays').hidden = e.target.value !== 'custom'
 }
 page.onchange = (e) => {
+  if (e.target.name === 'filterGoods') {
+    here().filter = e.target.value
+    here().scroll = 0
+    render()
+    return
+  }
   if (e.target.name === 'jump' && e.target.value) {
     here().day = e.target.value
     refresh()

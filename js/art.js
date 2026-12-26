@@ -78,7 +78,7 @@ const Art = (() => {
       }),
     )
   }
-  function cover(info) {
+  function cover(info, accent = '#89d1e8') {
     let { time, date, done, total } = info
     return canvas(720, 566, (c, w, h) => {
       let g = c.createLinearGradient(0, 0, w * 0.3, h)
@@ -87,9 +87,9 @@ const Art = (() => {
       g.addColorStop(1, '#091d27')
       c.fillStyle = g
       c.fillRect(0, 0, w, h)
-      const white = '#defaff',
-        blue = '#89d1e8'
-      c.shadowColor = '#60c8ff'
+      const white = accent === '#bde6ff' ? '#defaff' : accent,
+        blue = accent
+      c.shadowColor = accent
       c.shadowBlur = 10
       for (let i = 0; i < 5; i++) {
         c.fillStyle = blue

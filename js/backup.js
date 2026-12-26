@@ -1,4 +1,13 @@
 'use strict'
+// Original dollar prices are valid only for past purchases. Preserve the recorded debit.
+const previousPhonePrices = {
+  compact: 8000,
+  onyx: 25000,
+  titanium: 48000,
+  prestige: 75000,
+  revolve: 120000,
+  platinum: 200000,
+}
 // Validate references and replay account transitions in isolation before import.
 function validate(data) {
   const check = (ok) => {
@@ -104,7 +113,8 @@ function validate(data) {
         has(goods, l.ref) &&
           l.ref !== 'executive' &&
           !purchases.has(l.ref) &&
-          l.amount === -goods[l.ref][2] * 100 &&
+          (l.amount === -goods[l.ref][2] * 100 ||
+            (has(previousPhonePrices, l.ref) && l.amount === -previousPhonePrices[l.ref] * 100)) &&
           balance >= -l.amount,
       )
       purchases.add(l.ref)
@@ -142,7 +152,14 @@ function validate(data) {
     } else check(m.amount === 0)
   }
   check(!refs.size && owns(settings.phone, data))
-  for (let k of Object.keys(goods)) if (!phoneNames[k] && settings[k]) check(purchases.has(k))
+  const activeCategories = new Set()
+  for (const [k, [category]] of Object.entries(goods)) {
+    if (phoneNames[k] || !Object.hasOwn(settings, k)) continue
+    check(bool(settings[k]))
+    if (!settings[k]) continue
+    check(purchases.has(k) && !activeCategories.has(category))
+    activeCategories.add(category)
+  }
   return data
 }
 const encoder = new TextEncoder(),
@@ -312,9 +329,7 @@ function settingsView(h) {
       reduce: 'Сократить анимации',
     }))
       out += check(v, k, s[k])
-    for (let k of ['wall', 'theme', 'light', 'gold', 'card', 'tone'])
-      if (owns(k)) out += check(goods[k][1], k, s[k])
-    out += act('Оформление в магазине', 'go:shop')
+    out += act('Моя коллекция', 'go:collection') + act('Оформление в магазине', 'go:shop')
   } else if (h.id === 'audio') {
     name = 'Звук'
     out =
@@ -339,7 +354,16 @@ async function settingsAction(a) {
       let old = db.settings
       db.settings = valuesFrom(page.querySelector('form'))
       try {
-        Sound.play('press')
+        const id = db.settings.profile === 'auto' ? db.settings.phone : db.settings.profile
+        Sound.play(
+          ['onyx', 'titanium'].includes(id)
+            ? 'slide'
+            : id === 'revolve'
+              ? 'spin'
+              : id === 'prestige'
+                ? 'press'
+                : 'open',
+        )
         Sound.play('boot')
       } finally {
         db.settings = old

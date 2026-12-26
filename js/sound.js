@@ -1,23 +1,31 @@
 'use strict'
-// A local hinge recording plus short, independently enveloped Web Audio cues.
 const Sound = (() => {
-  let ctx, sample, noise
-  const src = './assets/sounds/music-1.2s-8e1c667e2558.wav'
-  let audio
-  const mechanical = ['open', 'close', 'slide', 'lock', 'press', 'release']
-  const cues = {
-    nav: [510],
-    confirm: [670, 846],
-    back: [580, 412],
-    light: [1110],
-    boot: [610, 820, 1230],
-    task: [650, 980],
-    habit: [510, 810, 1080],
-    credit: [1300, 1740],
-    debit: [700, 480],
-    purchase: [490, 735, 980, 1470],
+  let ctx, master, noise
+  const samples = {}
+  // Pitch of the mechanism, speaker bandwidth, keypad tone and body resonance.
+  const profiles = {
+    executive: [1, 4700, 1, 760],
+    compact: [1.19, 3300, 1.12, 1150],
+    onyx: [0.88, 3870, 0.88, 570],
+    titanium: [1.045, 4900, 0.94, 860],
+    prestige: [0.78, 2800, 0.84, 440],
+    revolve: [0.94, 4350, 1.055, 620],
+    platinum: [1.105, 5300, 1.18, 980],
+  }
+  const tones = {
+    nav: [625],
+    confirm: [766],
+    back: [518],
+    light: [1280],
+    boot: [602, 904, 1212],
+    task: [698, 1047],
+    habit: [590, 786, 990],
+    credit: [1174, 1568],
+    debit: [700, 495],
+    purchase: [524, 786, 1048, 1310],
+    sms: [1050, 1320, 1050],
     promotion: [532, 796, 1074, 1340],
-    notice: [878, 880],
+    notice: [878],
     error: [235, 190],
     save: [790, 930],
   }
@@ -26,93 +34,121 @@ const Sound = (() => {
     try {
       if (!ctx) {
         ctx = new (window.AudioContext || window.webkitAudioContext)()
-        noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.45), ctx.sampleRate)
-        let buf = noise.getChannelData(0)
-        for (let i = 0; i < buf.length; i++) buf[i] = Math.random() * 2 - 1
-        if (location.protocol === 'file:') audio = new Audio(src)
-        else
-          fetch(src)
-            .then((r) => r.arrayBuffer())
-            .then((b) => ctx.decodeAudioData(b))
-            .then((s) => (sample = s))
-            .catch(() => {})
+        master = ctx.createGain()
+        master.connect(ctx.destination)
+        for (const [name, text] of Object.entries(mechanicalPCM)) {
+          const bytes = Uint8Array.from(atob(text), (v) => v.charCodeAt(0))
+          const raw = new DataView(bytes.buffer),
+            n = bytes.length / 2
+          const buffer = ctx.createBuffer(1, n, 24000),
+            data = buffer.getChannelData(0)
+          for (let i = 0; i < n; i++) data[i] = raw.getInt16(i * 2, true) / 32768
+          samples[name] = buffer
+        }
+        noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+        const data = noise.getChannelData(0)
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
       }
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
     } catch {}
   }
-  function play(name, crystal = false) {
-    const s = db.settings
-    if (s.mute || !s.volume) return
-    unlock()
-    if (!ctx) return
-    let mech = mechanical.includes(name),
-      vol = (s.volume * (mech ? s.mechanics : s.signals)) / 10000
-    if (!vol) return
-    const factor =
-      { executive: 1, onyx: 0.84, prestige: 0.73, platinum: 1.16 }[
-        s.profile === 'auto' ? s.phone : s.profile
-      ] || 1
-    const t = ctx.currentTime
-    const env = (node, start, length, gain) => {
-      const a = ctx.createGain()
-      a.gain.setValueAtTime(0.00001, start)
-      a.gain.exponentialRampToValueAtTime(Math.max(0.00002, vol * gain), start + 0.003)
-      a.gain.exponentialRampToValueAtTime(0.00001, start + length)
-      node.connect(a)
-      a.connect(ctx.destination)
-    }
-    if (s.vibration && ['press', 'open', 'task', 'habit', 'close'].includes(name)) navigator.vibrate?.(14)
-    if (mech) {
-      if (name === 'open' || name === 'close') {
-        if (sample) {
-          let n = ctx.createBufferSource()
-          n.buffer = sample
-          n.playbackRate.value = factor * (name === 'close' ? 1.21 : 1)
-          let g = ctx.createGain()
-          g.gain.value = vol * 1.65
-          n.connect(g)
-          g.connect(ctx.destination)
-          n.start(t, 0.064)
-        } else if (audio) {
-          audio.volume = vol
-          audio.currentTime = 0
-          audio.play().catch(() => {})
-        }
-      }
-      const length = name === 'slide' ? 0.37 : name === 'release' ? 0.028 : 0.075
-      const filter = ctx.createBiquadFilter()
-      filter.type = 'bandpass'
-      filter.Q.value = name === 'slide' ? 1 : 3
-      filter.frequency.setValueAtTime(factor * (name === 'press' ? 1850 : name === 'release' ? 3720 : 1300), t)
-      filter.frequency.exponentialRampToValueAtTime(name === 'slide' ? 4400 : 600, t + length)
-      let n = ctx.createBufferSource()
-      n.buffer = noise
-      n.connect(filter)
-      env(filter, t, length, 1.7)
-      n.start()
-      n.stop(t + length)
-      let spring = ctx.createOscillator()
-      spring.type = 'triangle'
-      spring.frequency.setValueAtTime(420 * factor, t)
-      spring.frequency.exponentialRampToValueAtTime(125, t + 0.05)
-      env(spring, t, 0.067, 0.49)
-      spring.start()
-      spring.stop(t + 0.09)
-    } else {
-      const extra = s.tone || crystal
-      ;(cues[name] || cues.notice).forEach((f, i) => {
-        const start = t + i * (name === 'promotion' ? 0.108 : 0.055)
-        for (let j = 1; j <= 2; j++) {
-          let o = ctx.createOscillator()
-          o.type = j === 1 ? 'sine' : 'triangle'
-          o.frequency.value = f * factor * (j === 1 ? 1 : extra ? 3.013 : 2.01) * (extra ? 1.18 : 1)
-          const len = (name === 'nav' ? 0.085 : name === 'promotion' ? 0.46 : 0.23) * (extra ? 1.35 : 1)
-          env(o, start, len, j === 1 ? 0.28 : 0.069)
-          o.start(start)
-          o.stop(start + len)
-        }
-      })
-    }
+  function levels(s = db.settings) {
+    if (master) master.gain.setTargetAtTime(s.mute ? 0 : s.volume / 100, ctx.currentTime, 0.007)
   }
-  return { play, unlock }
+  function play(name, crystal = false, device) {
+    const s = db.settings
+    if (s.mute || !s.volume) {
+      levels()
+      return
+    }
+    unlock()
+    if (!ctx || !master) return
+    levels(s)
+    const id = s.profile === 'auto' ? device || s.phone : s.profile
+    const [speed, cutoff, pitch, resonance] = profiles[id] || profiles.executive
+    const t = ctx.currentTime,
+      body = s.mechanics / 100,
+      signal = s.signals / 100
+    function shot(key, gain, rate = 1, offset = 0) {
+      if (!body || !samples[key]) return
+      const src = ctx.createBufferSource(),
+        a = ctx.createGain(),
+        eq = ctx.createBiquadFilter()
+      src.buffer = samples[key]
+      src.playbackRate.value = rate * speed * (0.978 + Math.random() * 0.044)
+      eq.type = 'peaking'
+      eq.frequency.value = resonance
+      eq.gain.value = 3
+      eq.Q.value = 1.3
+      a.gain.value = gain * body
+      src.connect(eq).connect(a).connect(master)
+      src.start(t + offset)
+    }
+    if (s.vibration && ['press', 'open', 'slide', 'spin', 'task', 'habit', 'close'].includes(name))
+      navigator.vibrate?.(12)
+    if (name === 'press' || name === 'release')
+      return shot(name === 'press' ? 'key' : 'return', name === 'press' ? 0.77 : 0.26)
+    if (name === 'lock') return shot(['titanium', 'onyx'].includes(device || id) ? 'stop' : 'hinge', 0.91, 1.04)
+    if (name === 'close') {
+      shot('snap', 1.08)
+      shot('return', 0.21, 0.85, 0.025)
+      return
+    }
+    if (name === 'open') {
+      shot('rocker', 0.69, 0.85)
+      shot('return', 0.4, 1.18, 0.053)
+      return
+    }
+    if (name === 'slide' || name === 'spin') {
+      if (!body) return
+      shot('key', 0.47)
+      shot('track', 0.21, name === 'slide' ? 0.78 : 0.61, 0.073)
+      const moving = ctx.createBufferSource(),
+        filter = ctx.createBiquadFilter(),
+        gain = ctx.createGain()
+      moving.buffer = noise
+      filter.type = 'bandpass'
+      filter.Q.value = 1.47
+      filter.frequency.setValueAtTime(resonance, t)
+      filter.frequency.exponentialRampToValueAtTime(name === 'slide' ? 3800 : 1800, t + 0.32)
+      filter.frequency.exponentialRampToValueAtTime(resonance, t + 0.63)
+      gain.gain.setValueAtTime(0, t)
+      gain.gain.linearRampToValueAtTime(body * 0.112, t + 0.23)
+      gain.gain.linearRampToValueAtTime(0, t + 0.645)
+      moving.connect(filter).connect(gain).connect(master)
+      moving.start(t)
+      moving.stop(t + 0.65)
+      if (name === 'spin') shot('return', 0.23, 0.76, 0.413)
+      return
+    }
+    if (['nav', 'confirm', 'back'].includes(name)) shot(name === 'confirm' ? 'key' : 'rocker', 0.35)
+    if (!signal) return
+    const extra = s.tone || crystal,
+      short = ['nav', 'confirm', 'back', 'light'].includes(name)
+    const speaker = ctx.createBiquadFilter()
+    speaker.type = 'lowpass'
+    speaker.frequency.value = cutoff
+    speaker.connect(master)
+    const melody = tones[name] || tones.notice
+    melody.forEach((f, i) => {
+      const start = t + i * (name === 'sms' ? 0.108 : name === 'promotion' ? 0.124 : 0.068)
+      const length = short ? 0.075 : extra ? 0.36 : 0.205
+      for (const harmonic of [1, 2]) {
+        const osc = ctx.createOscillator(),
+          amp = ctx.createGain()
+        osc.type = harmonic === 1 ? 'sine' : id === 'compact' ? 'square' : 'triangle'
+        osc.frequency.value = f * pitch * (harmonic === 1 ? 1 : extra ? 3.012 : 2.003) * (extra ? 1.24 : 1)
+        amp.gain.setValueAtTime(0, start)
+        amp.gain.linearRampToValueAtTime(
+          signal * (short ? 0.096 : 0.238) * (harmonic === 1 ? 1 : 0.188),
+          start + 0.005,
+        )
+        amp.gain.exponentialRampToValueAtTime(0.00001, start + length)
+        osc.connect(amp).connect(speaker)
+        osc.start(start)
+        osc.stop(start + length + 0.01)
+      }
+    })
+  }
+  return { play, unlock, levels }
 })()

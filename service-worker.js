@@ -1,6 +1,6 @@
 'use strict'
 const prefix = 'mercer-' + self.registration.scope + '-'
-const cacheName = prefix + '1.0.1'
+const cacheName = prefix + '1.1.1'
 const core = [
   './',
   './index.html',
@@ -8,15 +8,22 @@ const core = [
   './vendor/three.js',
   './css/main.css',
   './css/os.css',
-  ...['model', 'art', 'phone', 'sound', 'organizer', 'finance', 'backup', 'main'].map(
+  './css/collection.css',
+  ...['model', 'collection', 'standby', 'art', 'phone', 'sound', 'organizer', 'finance', 'backup', 'main'].map(
     (k) => './js/' + k + '.js',
   ),
   ...['192.png', '512.png', 'mercer.svg', ...Array.from({ length: 9 }, (_, i) => i + '.svg')].map(
     (k) => './assets/icons/' + k,
   ),
   './assets/textures/grain.png',
+  './assets/textures/tower.svg',
+  './assets/textures/waves.svg',
+  './assets/textures/walnut.png',
   './assets/textures/sky.svg',
-  './assets/sounds/music-1.2s-8e1c667e2558.wav',
+  './assets/sounds/foley.js',
+  ...['executive', 'compact', 'onyx', 'titanium', 'prestige', 'revolve', 'platinum'].map(
+    (id) => './assets/icons/unit-' + id + '.png',
+  ),
   './models/executive.glb',
 ]
 self.addEventListener('install', (e) =>

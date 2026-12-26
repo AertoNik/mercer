@@ -34,7 +34,8 @@ const Phone = (() => {
     serial = 0
   const ease = (t) => t * t * (3 - 2 * t),
     clamp = (t) => Math.max(0, Math.min(t, 1))
-  const sound = (...args) => api.sound?.(...args)
+  const sound = (name) => api.sound?.(name, false, code)
+  const frontFacing = () => ['onyx', 'prestige', 'titanium', 'revolve'].includes(code)
   const reduced = () => settings.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches
   function state(v) {
     view = v
@@ -85,8 +86,9 @@ const Phone = (() => {
   function interior(boot = false) {
     return Art.canvas(480, 716, (c, w, h) => {
       const g = c.createLinearGradient(0, 0, 0, h)
-      g.addColorStop(0, '#315874')
-      g.addColorStop(1, '#060f1b')
+      const [deep, mid, accent] = Catalog.palette(code, settings)
+      g.addColorStop(0, mid)
+      g.addColorStop(1, deep)
       c.fillStyle = g
       c.fillRect(0, 0, w, h)
       if (boot) {
@@ -94,7 +96,7 @@ const Phone = (() => {
         Art.words(c, 'OS   1.0', 240, 425, 25, '#acd5e7', 'Arial', 8)
         return
       }
-      Art.words(c, 'MERCER     ·     ' + info.time, 240, 52, 30, '#c4efff', 'Arial', 3)
+      Art.words(c, 'MERCER     ·     ' + info.time, 240, 52, 30, accent, 'Arial', 3)
       const titles = [
         'Задачи',
         'Привычки',
@@ -110,7 +112,7 @@ const Phone = (() => {
         let x = 82 + (i % 3) * 158,
           y = 155 + Math.floor(i / 3) * 176
         if (i === (api.selected?.() || 0)) {
-          c.fillStyle = '#90c6dc40'
+          c.fillStyle = accent + '48'
           c.fillRect(x - 73, y - 61, 146, 148)
         }
         if (api.icons?.[i]?.naturalWidth) c.drawImage(api.icons[i], x - 44, y - 43, 88, 88)
@@ -120,23 +122,15 @@ const Phone = (() => {
       Art.words(c, testing ? 'ПРОСМОТР' : 'Нажмите для работы', 240, 662, 26)
     })
   }
-  function standby(c) {
-    return Art.canvas(480, 716, (ctx, w, h) => {
-      ctx.fillStyle = code === 'onyx' ? '#17090a' : '#0c1114'
-      ctx.fillRect(0, 0, w, h)
-      Art.words(ctx, 'MERCER', 240, 102, 58, code === 'onyx' ? '#e29590' : '#dbc692', 'Georgia', 8)
-      ctx.drawImage(c, 12, 168, 456, 359)
-      Art.words(ctx, phoneNames[code].toUpperCase(), 240, 600, 27, '#e6e0ce', 'Arial', 5)
-    })
-  }
   function paint() {
     info = api.status()
-    let c = Art.cover(info)
+    let c = Art.cover(info, Catalog.palette(code, settings)[2])
+    fallback.querySelector('small').textContent = phoneNames[code].toUpperCase()
     document.querySelector('#standby').replaceChildren(c)
     replace(cover, c)
     if (cover) cover.material.map.flipY = false
     if (display)
-      replace(display, (code === 'prestige' || code === 'onyx') && view === 'closed' ? standby(c) : interior())
+      replace(display, frontFacing() && view === 'closed' ? frontLCD(code, settings, info, c) : interior())
     if (view !== 'focus') queue()
   }
   let backlight = []
@@ -158,7 +152,14 @@ const Phone = (() => {
             }),
           )
         : null
-    const glow = settings.light ? '#a3ffef' : { onyx: '#ff8681', prestige: '#ffe5ad' }[code] || '#ecfaff'
+    const glow = settings.light
+      ? '#a3ffef'
+      : settings.amber
+        ? '#ffbf55'
+        : settings.polar
+          ? '#76c7ff'
+          : Catalog.palette(code, settings)[2]
+    const finish = settings.gold ? '#ffd58a' : settings.blueSteel ? '#678cb6' : settings.copper ? '#ffbf9e' : ''
     model.traverse((o) => {
       if (!o.isMesh) return
       const m = o.material
@@ -170,12 +171,22 @@ const Phone = (() => {
       if (m.name === 'Satin') {
         m.map = brush
         m.color.set(
-          settings.gold ? '#ffd58a' : code === 'onyx' ? '#45464b' : code === 'prestige' ? '#514e49' : '#ffffff',
+          finish ||
+            {
+              onyx: '#45464b',
+              prestige: '#514e49',
+              titanium: '#abbfc1',
+              revolve: '#605e5b',
+              compact: '#f6ebd5',
+            }[code] ||
+            '#ffffff',
         )
         m.metalness = 0.68
         m.roughness = code === 'platinum' ? 0.195 : 0.325
       }
-      if (m.name === 'Chrome' && (settings.gold || code === 'prestige')) m.color.set('#ebcc8e')
+      if (m.name === 'Chrome' && (finish || code === 'prestige')) m.color.set(finish || '#ebcc8e')
+      if (finish && ['Gunmetal', 'Pearl', 'Amber', 'Leather', 'Ocean', 'Emerald', 'Sapphire'].includes(m.name))
+        m.color.set(finish).multiplyScalar(m.name === 'Leather' ? 0.24 : 0.44)
     })
     const find = (name) => model.getObjectByName(name)
     if (find('Signature')) {
@@ -185,6 +196,18 @@ const Phone = (() => {
     }
     cover = find('CoverLCD')
     if (cover) cover.material = new THREE.MeshBasicMaterial()
+    if (code === 'compact') {
+      label(
+        find('ModelBadge'),
+        Art.canvas(680, 230, (c) => {
+          Art.words(c, 'MERCER', 340, 76, 79, '#142a23', 'Georgia', 14)
+          Art.words(c, 'COMPACT  C1', 340, 174, 31, '#203634', 'Arial', 6)
+        }),
+        3.32,
+        1.125,
+        0.022,
+      )
+    }
     if (code === 'platinum') {
       const p = label(
         pivot,
@@ -202,7 +225,15 @@ const Phone = (() => {
     display = label(screen, interior(), 4.31, 6.46, -0.032, true)
     label(
       find('InteriorMark'),
-      Art.canvas(600, 135, (c) => Art.words(c, 'MERCER', 300, 70, 77, '#e1e4ea', 'Georgia', 18)),
+      Art.canvas(600, 135, (c) => {
+        if (code !== 'revolve') return Art.words(c, 'MERCER', 300, 70, 77, '#e1e4ea', 'Georgia', 18)
+        for (let i = -4; i <= 4; i++) {
+          c.beginPath()
+          c.arc(300 + i * 45, 67.5, 10 - i * i * 0.27, 0, Math.PI * 2)
+          c.fillStyle = i === 0 ? '#ffb877' : '#aaa29a'
+          c.fill()
+        }
+      }),
       2.4,
       0.51,
       -0.019,
@@ -242,7 +273,8 @@ const Phone = (() => {
       0.48,
       0.054,
     )
-    if (code === 'onyx' || code === 'prestige') pivot.rotation.x = -Math.PI
+    if (frontFacing()) pivot.rotation.set(-Math.PI, 0, 0, 'ZXY')
+
     paint()
   }
   function clear() {
@@ -259,9 +291,28 @@ const Phone = (() => {
     }
     model = display = cover = null
   }
+  // Keep only the current chassis and the last preview in memory.
+  const recent = new Map()
   async function read(id) {
+    if (recent.has(id)) {
+      const src = recent.get(id)
+      recent.delete(id)
+      recent.set(id, src)
+      return src
+    }
+    const src = await readBuffer(id)
+    if (new DataView(src).getUint32(0, true) !== 0x46546c67) throw Error('GLB')
+    recent.set(id, src)
+    if (recent.size > 2) recent.delete(recent.keys().next().value)
+    return src
+  }
+  async function readBuffer(id) {
     const path = './models/' + id
-    if (location.protocol !== 'file:') return (await fetch(path + '.glb')).arrayBuffer()
+    if (location.protocol !== 'file:') {
+      const response = await fetch(path + '.glb')
+      if (!response.ok) throw Error('GLB ' + response.status)
+      return response.arrayBuffer()
+    }
     let raw = await new Promise((resolve, reject) => {
       Phone.local = resolve
       let script = document.createElement('script')
@@ -308,6 +359,7 @@ const Phone = (() => {
     current = focus = turn = tip = tilt = 0
     settings = opts
     code = id
+    Catalog.environment(settings)
     ready = false
     flat = false
     if (show) {
@@ -320,8 +372,15 @@ const Phone = (() => {
       if (opts.quality === 'flat') throw Error('2D')
       setup()
       const src = await read(id)
-      const file = await new THREE.GLTFLoader().parseAsync(src, '')
       if (serial !== token) return
+      const file = await new THREE.GLTFLoader().parseAsync(src, '')
+      if (serial !== token) {
+        file.scene.traverse((o) => {
+          o.geometry?.dispose()
+          o.material?.dispose()
+        })
+        return
+      }
       clear()
       model = file.scene
       rig.add(model)
@@ -336,24 +395,30 @@ const Phone = (() => {
     }
   }
   function pose(t) {
-    const slider = code === 'onyx',
+    const slider = code === 'onyx' || code === 'titanium',
+      swivel = code === 'revolve',
       bar = code === 'prestige',
-      fold = !slider && !bar
+      fold = !slider && !bar && !swivel
     let a = current,
       b = focus
     if (fold) pivot.rotation.x = -(Math.PI - 0.265) * a
-    if (slider) pivot.position.y = -9.34 * (1 - a)
+    if (slider) pivot.position.y = (code === 'titanium' ? -9.136 : -9.34) * (1 - a)
+    const swing = swivel ? Math.PI * (1 - a) : 0
+    if (swivel) {
+      pivot.rotation.z = swing
+    }
     const zoom = Math.min((innerWidth * 0.948) / 4.38, (innerHeight - 28) / 6.55, 466 / 4.38)
     const tall = bar ? 19.4 : 10.65 + 9.1 * a
-    const narrow = bar ? 7.21 : 6.18 + 0.8 * a
+    const lift = fold ? Math.sin(a * Math.PI) : 0
+    const narrow = bar ? 7.21 : 6.22 + 0.8 * a + Math.sin(swing) * 7.8 + 1.85 * lift
     const scale = Math.min(((innerHeight - (testing ? 85 : 0)) * 0.936) / tall, innerWidth / narrow)
     const unit = (1 - b) * scale + b * zoom
-    let center = bar ? 0 : (slider ? -4.75 : -4.51) * (1 - a)
-    model.position.set(0, -center * (1 - b) - 4.93 * b, 0)
+    let center = bar ? 0 : swivel ? 2.29 * (Math.cos(swing) - 1) : (slider ? -4.75 : -4.51) * (1 - a)
+    model.position.set(3.54 * Math.sin(swing) + 0.38 * lift, (-center - 0.34 * lift) * (1 - b) - 4.93 * b, 0)
     rig.rotation.order = 'YXZ'
     rig.rotation.set(
       (0.117 * (1 - a) - (fold ? 0.135 : 0) * a + tip) * (1 - b) - (fold ? 0.265 : 0) * b,
-      (-0.263 * (1 - a) + turn + tilt) * (1 - b),
+      (-0.263 * (fold ? (1 - a) ** 2 : 1 - a) + turn + tilt * (1 - a)) * (1 - b),
       (bar ? -0.044 : -0.078) * (1 - a) * (1 - b),
       'YXZ',
     )
@@ -364,11 +429,13 @@ const Phone = (() => {
       'width:' +
       scale * 5.19 +
       'px;height:' +
-      scale * (tall - 0.55) +
-      'px;transform:translate(-45%,-47%) rotate(' +
+      scale * (tall - 0.55 - 4.5 * lift ** 2) +
+      'px;transform:translate(-45%,calc(-47% + ' +
+      (scale * lift ** 2 * 2.12 - (testing ? 34 : 0)) +
+      'px)) rotate(' +
       4.3 * (1 - a) +
       'deg);opacity:' +
-      (1 - b) * (0.94 - 0.4 * a)
+      (1 - b) * (0.94 - 0.4 * a) * (1 - 0.92 * Math.sin(swing))
     renderer.render(scene, cam)
   }
   function draw(t) {
@@ -406,7 +473,7 @@ const Phone = (() => {
           return
         }
         if (view === 'closed') {
-          sound('lock')
+          sound(frontFacing() ? 'lock' : 'close')
           paint()
         }
         if (testing) preview.querySelector('[data-act=flip]').textContent = current ? 'Закрыть' : 'Открыть'
@@ -415,7 +482,7 @@ const Phone = (() => {
       queue()
     }
     if (!flat && display) {
-      display.visible = code === 'prestige' || code === 'onyx' || current > 0.78
+      display.visible = code === 'revolve' ? current < 0.08 || current > 0.94 : frontFacing() || current > 0.78
       for (let key of backlight) key.material.opacity = 0.42 + 0.58 * clamp((current - 0.61) * 3.45)
       pose(t)
     }
@@ -442,7 +509,17 @@ const Phone = (() => {
         skip || reduced() || flat ? 1 : type === 'open' ? (auto ? 1550 : 890) : type === 'close' ? 1000 : 390,
     }
     if (type === 'open' || type === 'close')
-      sound(code === 'onyx' ? 'slide' : code === 'prestige' ? 'light' : type)
+      sound(
+        code === 'onyx' || code === 'titanium'
+          ? 'slide'
+          : code === 'revolve'
+            ? 'spin'
+            : code === 'prestige'
+              ? 'press'
+              : type === 'close'
+                ? 'release'
+                : type,
+      )
     if (type === 'open' && code === 'prestige' && !flat) replace(display, interior(settings.intro))
     queue()
   }
@@ -571,6 +648,7 @@ const Phone = (() => {
     document.querySelector('#toast').textContent = ''
     testing = true
     preview.hidden = false
+    preview.querySelector('[data-act=exit]').textContent = here().id === 'collection' ? 'К вещам' : 'Назад'
     preview.querySelector('[data-act=flip]').textContent = 'Открыть'
     load(id, opts)
   }
@@ -597,6 +675,9 @@ const Phone = (() => {
     key,
     get view() {
       return view
+    },
+    get ready() {
+      return ready
     },
     get testing() {
       return testing

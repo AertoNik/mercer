@@ -1,7 +1,4 @@
 'use strict'
-function bankCard(gold = db.settings.card) {
-  return `<div class="plaque ${gold ? 'gold' : ''}"><div class="between"><div class="brand">MERCER</div><span>PRIVATE BANK</span></div><i class="chip"></i><strong>2005  ••••  ••••  0125</strong><div class="between"><span>${esc(person().slice(0, 32).toUpperCase())}</span><span>${ranks[totals().level][0].toUpperCase()}</span></div></div>`
-}
 function transactions(items) {
   return (
     items
@@ -19,7 +16,7 @@ function bank() {
     t = today()
   layout(
     'MERCER Private Bank',
-    `<div class="pad">${bankCard()}<h3>${split('Баланс', money(v.balance))}</h3>${v.balance < 0 ? '<p class="danger">После отмены баланс отрицательный. Покупки временно недоступны.</p>' : ''}${act('MERCER Boutique  ›', 'go:shop', 'btn primary')}${split('Сегодня', money(income(t, t)))}${split('В этом месяце', money(income(t.slice(0, 7) + '-01', t)))}${split('За всё время', money(v.salary + v.bonus))}<details><summary>Состав баланса</summary>${split('Зарплата', money(v.salary))}${split('Премии', money(v.bonus))}${split('Покупки', money(v.spent))}</details><small>Все суммы виртуальные.</small></div>${title('История операций')}${transactions(db.ledger)}`,
+    `<div class="pad">${Catalog.card()}<div class="flex">${act('Все карты', 'go:cards')}${act('Перевернуть', 'flipCard')}</div><h3>${split('Баланс', money(v.balance))}</h3>${v.balance < 0 ? '<p class="danger">После отмены баланс отрицательный. Покупки временно недоступны.</p>' : ''}${act('MERCER Boutique  ›', 'go:shop', 'btn primary')}${split('Сегодня', money(income(t, t)))}${split('В этом месяце', money(income(t.slice(0, 7) + '-01', t)))}${split('За всё время', money(v.salary + v.bonus))}<details><summary>Состав баланса</summary>${split('Зарплата', money(v.salary))}${split('Премии', money(v.bonus))}${split('Покупки', money(v.spent))}</details><small>Все суммы виртуальные.</small></div>${title('История операций')}${transactions(db.ledger)}`,
     'Магазин',
     'go:shop',
   )
@@ -35,7 +32,7 @@ function career() {
   let { level, count, salary } = totals()
   layout(
     'Карьера',
-    `<div class="pad"><div class="plaque paper"><div class="brand">MERCER CORPORATION</div><div><b>${esc(person().slice(0, 32))}</b><br><span>${ranks[level][0].toUpperCase()}</span></div><span>MANHATTAN &nbsp; · &nbsp; NEW YORK</span></div><h3>${ranks[level][1]}</h3>${split('Карьерный заработок', money(salary))}${split('Активные дни', count)}${progress()}<details><summary>Должности и условия</summary>${ranks.map((r, i) => split(r[1], money(threshold(i)[0]) + ' · ' + threshold(i)[1] + ' дн.')).join('')}</details></div>${title('Повышения')}${transactions(db.ledger.filter((l) => l.type === 'promotion'))}`,
+    `<div class="pad"><div class="plaque paper"><div class="brand">MERCER CORPORATION</div><div><b>${esc(person().slice(0, 32))}</b><br><span>${ranks[level][0].toUpperCase()}</span></div><span>MANHATTAN &nbsp; · &nbsp; NEW YORK</span></div><h3>${ranks[level][1]}</h3>${split('Карьерный заработок', money(salary))}${split('Активные дни', count)}${progress()}${act('Письма от MERCER', 'go:letters')}<details><summary>Должности и условия</summary>${ranks.map((r, i) => split(r[1], money(threshold(i)[0]) + ' · ' + threshold(i)[1] + ' дн.')).join('')}</details></div>${title('Повышения')}${transactions(db.ledger.filter((l) => l.type === 'promotion'))}`,
     'Профиль',
     'go:profile',
     pad(level + 1) + ' / 10',
@@ -51,33 +48,20 @@ function career() {
 }
 function shop(h) {
   h.tab ??= 'phone'
-  let html = tabs({ phone: 'Телефоны', style: 'Стиль', reward: 'Награды' }, 'tab', h.tab)
+  let html =
+    '<div class="shopnav">' +
+    act('Моя коллекция', 'go:collection', '') +
+    act('SMS · ' + db.ledger.filter((l) => l.type === 'purchase').length, 'go:inbox', '') +
+    '</div>' +
+    tabs({ phone: 'Телефоны', style: 'Стиль', reward: 'Награды' }, 'tab', h.tab)
   if (h.tab === 'reward') {
     html += `<form>${input('Личная награда', 'name', '', 'text', 'required maxlength="120"')}${input('Цена в $', 'price', 500, 'number', 'min="0.01" max="10000000" step=".01" required')}<button class="btn primary">Создать награду</button></form>`
     for (let r of db.rewards)
       html += `<div class="row"><div class="content">${esc(r.name)}</div>${act(money(r.price), 'reward:' + r.id)}${act('×', 'forget:' + r.id, 'btn danger', 'aria-label="Удалить награду"')}</div>`
   } else {
-    let section = ''
-    for (let [id, [category, name, cost]] of Object.entries(goods)) {
-      const phone = !!phoneNames[id],
-        owned = owns(id),
-        applied = phone ? id === db.settings.phone : db.settings[id]
-      if ((h.tab === 'phone') !== phone) continue
-      if (section !== category) {
-        html += title(category)
-        section = category
-      }
-      html += `<div class="pad">${split(name, owned ? 'В коллекции' : money(cost * 100))}<div class="flex">${act(id === 'tone' ? 'Слушать' : 'Просмотр', 'preview:' + id)}${act(owned ? (applied ? (phone ? 'Выбран' : 'Отключить') : 'Применить') : 'Купить', (owned ? 'apply:' : 'buy:') + id, 'btn primary', applied && phone ? 'disabled' : '')}</div></div>`
-    }
+    html += Catalog.catalogue(h)
   }
-  layout('MERCER Boutique', html, 'В банк', 'back', money(totals().balance))
-}
-function previewItem(id) {
-  if (id === 'card') return bankCard(true)
-  return `<div style="background:${id === 'theme' ? 'linear-gradient(#783744,#270e15)' : 'url(./assets/textures/sky.svg) center bottom / contain no-repeat,linear-gradient(#325878,#102338)'};color:white;padding:25px 14px 110px;text-align:center;border-radius:10px"><b>MERCER &nbsp; ${clock()}</b><div class="grid">${names
-    .slice(0, 3)
-    .map((s, i) => `<button disabled><img alt="" src="./assets/icons/${i}.svg">${s}</button>`)
-    .join('')}</div></div>`
+  layout('MERCER Boutique', html, 'Коллекция', 'go:collection', money(totals().balance))
 }
 function plot(values, bars = false) {
   if (!values.length) return ''
@@ -214,9 +198,6 @@ function financeView(h) {
     case 'shop':
       shop(h)
       break
-    case 'sample':
-      layout(goods[h.item][1], '<div class="pad">' + previewItem(h.item) + '</div>', 'В магазин', 'back')
-      break
     case 'stats':
       stats(h)
       break
@@ -243,10 +224,7 @@ function financeView(h) {
 async function financeAction(a, b) {
   switch (a) {
     case 'preview':
-      if (b === 'tone') Sound.play('boot', true)
-      else if (phoneNames[b] || ['gold', 'light'].includes(b))
-        Phone.test(phoneNames[b] ? b : db.settings.phone, { ...db.settings, [b]: true })
-      else go('sample', { item: b })
+      Catalog.preview(b)
       break
     case 'buy':
     case 'reward': {
@@ -256,20 +234,21 @@ async function financeAction(a, b) {
       if (totals().balance < price) throw Error('Недостаточно виртуальных средств')
       if (confirm('Списать ' + money(price) + ' за «' + (r ? r.name : goods[b][1]) + '»?')) {
         await Store.save(() => buy(b, custom))
-        Sound.play(phoneNames[b] ? 'purchase' : 'debit')
+        if (custom) Sound.play('debit')
         refresh()
-        toast('Списано ' + money(price))
+        if (custom) toast('Списано ' + money(price))
+        else {
+          toast('SMS  ·  MERCER BOUTIQUE\n' + Catalog.sms(db.ledger.at(-1)), 3200)
+          Sound.play(phoneNames[b] ? 'purchase' : 'sms')
+        }
       }
       break
     }
     case 'apply':
-      if (!owns(b)) throw Error('Товар не куплен')
-      await Store.save(() => {
-        if (phoneNames[b]) db.settings.phone = b
-        else db.settings[b] = !db.settings[b]
-      })
+      await Store.save(() => Catalog.apply(b))
       refresh()
-      rephone()
+      if (phoneNames[b] || ['Корпуса', 'Подсветка'].includes(goods[b]?.[0]) || ['stock', 'led'].includes(b))
+        rephone()
       toast('Оформление обновлено')
       break
     case 'forget':

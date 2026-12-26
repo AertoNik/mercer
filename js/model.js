@@ -34,6 +34,9 @@ const phoneNames = {
   onyx: 'Onyx S2',
   prestige: 'Prestige 750',
   platinum: 'Platinum X',
+  compact: 'Compact C1',
+  revolve: 'Revolve X2',
+  titanium: 'Titanium T9',
 }
 const ranks = [
   ['Intern', 'Стажёр', 0, 0],
@@ -49,14 +52,33 @@ const ranks = [
 ]
 const goods = {
   executive: ['Телефоны', phoneNames.executive, 0],
-  onyx: ['Телефоны', phoneNames.onyx, 25000],
-  prestige: ['Телефоны', phoneNames.prestige, 75000],
-  platinum: ['Телефоны', phoneNames.platinum, 200000],
+  compact: ['Телефоны', phoneNames.compact, 149],
+  onyx: ['Телефоны', phoneNames.onyx, 249],
+  titanium: ['Телефоны', phoneNames.titanium, 349],
+  prestige: ['Телефоны', phoneNames.prestige, 399],
+  revolve: ['Телефоны', phoneNames.revolve, 449],
+  platinum: ['Телефоны', phoneNames.platinum, 499],
   tone: ['Звуки', 'Сигнал Crystal', 500],
   wall: ['Обои', 'Ночной Манхэттен', 1000],
+  waves: ['Обои', 'Атлантика', 1200],
+  tower: ['Обои', 'Лексингтон-авеню', 1800],
+  eclipse: ['Обои', 'Затмение', 2200],
+  walnut: ['Окружение', 'Ореховый стол', 3500],
+  claret: ['Окружение', 'Бордовая кожа', 4200],
+  slate: ['Окружение', 'Синий сланец', 5500],
   light: ['Подсветка', 'Ледяная мята', 2500],
+  amber: ['Подсветка', 'Янтарь', 2500],
+  polar: ['Подсветка', 'Полярный синий', 2500],
   theme: ['Темы', 'Бордо', 5000],
+  forest: ['Темы', 'Малахит', 5000],
+  silver: ['Карты', 'Sterling Silver', 3000],
   card: ['Карты', 'Private Gold', 10000],
+  platinumCard: ['Карты', 'Platinum', 17500],
+  blackCard: ['Карты', 'Black Reserve', 25000],
+  imperial: ['Карты', 'Imperial', 45000],
+  chairman: ['Карты', 'Chairman', 85000],
+  blueSteel: ['Корпуса', 'Midnight Blue', 14000],
+  copper: ['Корпуса', 'Rose Gold', 32000],
   gold: ['Корпуса', 'Champagne Gold', 500000],
 }
 const defaultSettings = {
@@ -205,7 +227,7 @@ function promote() {
     level++
     let amount = level * 50000
     post('promotion', amount, ranks[level][0], 'rank' + level)
-    notice = 'Повышение · ' + ranks[level][1] + '\nПремия +' + money(amount)
+    notice = 'Повышение · ' + ranks[level][1] + '\nПремия +' + money(amount) + '\nПисьмо в разделе «Карьера»'
   }
   return notice
 }
