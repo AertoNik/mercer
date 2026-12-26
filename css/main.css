@@ -152,18 +152,13 @@ body:after {
     inset 1px 3px 14px #1119,
     10px 22px 52px #000c;
 }
-#work.reveal {
-  animation: reveal 0.26s ease-out;
+#work.tracking {
+  pointer-events: none;
+  will-change: transform;
+  box-shadow: none;
 }
-@keyframes reveal {
-  from {
-    scale: 0.95;
-    opacity: 0;
-  }
-  to {
-    scale: 1;
-    opacity: 1;
-  }
+#work.tracking .grid img {
+  scale: 1 var(--aspect, 1);
 }
 #toast,
 #preview {

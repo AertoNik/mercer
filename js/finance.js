@@ -55,7 +55,7 @@ function shop(h) {
     '</div>' +
     tabs({ phone: 'Телефоны', style: 'Стиль', reward: 'Награды' }, 'tab', h.tab)
   if (h.tab === 'reward') {
-    html += `<form>${input('Личная награда', 'name', '', 'text', 'required maxlength="120"')}${input('Цена в $', 'price', 500, 'number', 'min="0.01" max="10000000" step=".01" required')}<button class="btn primary">Создать награду</button></form>`
+    html += `<form>${input('Личная награда', 'name', '', 'text', 'required maxlength="120"')}${input('Цена в $', 'price', 25, 'number', 'min="0.01" max="10000000" step=".01" required')}<button class="btn primary">Создать награду</button></form>`
     for (let r of db.rewards)
       html += `<div class="row"><div class="content">${esc(r.name)}</div>${act(money(r.price), 'reward:' + r.id)}${act('×', 'forget:' + r.id, 'btn danger', 'aria-label="Удалить награду"')}</div>`
   } else {

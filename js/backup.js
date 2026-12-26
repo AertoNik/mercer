@@ -1,12 +1,34 @@
 'use strict'
 // Original dollar prices are valid only for past purchases. Preserve the recorded debit.
-const previousPhonePrices = {
-  compact: 8000,
-  onyx: 25000,
-  titanium: 48000,
-  prestige: 75000,
-  revolve: 120000,
-  platinum: 200000,
+const previousPrices = {
+  compact: [8000, 149],
+  onyx: [25000, 249],
+  titanium: [48000, 349],
+  prestige: [75000, 399],
+  revolve: [120000, 449],
+  platinum: [200000, 499],
+  tone: [500],
+  wall: [1000],
+  waves: [1200],
+  tower: [1800],
+  eclipse: [2200],
+  walnut: [3500],
+  claret: [4200],
+  slate: [5500],
+  light: [2500],
+  amber: [2500],
+  polar: [2500],
+  theme: [5000],
+  forest: [5000],
+  silver: [3000],
+  card: [10000],
+  platinumCard: [17500],
+  blackCard: [25000],
+  imperial: [45000],
+  chairman: [85000],
+  blueSteel: [14000],
+  copper: [32000],
+  gold: [500000],
 }
 // Validate references and replay account transitions in isolation before import.
 function validate(data) {
@@ -45,6 +67,10 @@ function validate(data) {
       ['short', 'numeric'].includes(settings.date) &&
       [settings.mechanics, settings.volume, settings.signals].every((v) => int(v) && v >= 0 && v <= 100),
   )
+  if (settings.interfaces !== undefined)
+    check(obj(settings.interfaces) && !arr(settings.interfaces) &&
+      Object.entries(settings.interfaces).every(([id, mode]) =>
+        has(phoneNames, id) && ['classic', 'native'].includes(mode)))
   const seen = new Set(),
     refs = new Map(),
     items = new Map(),
@@ -114,7 +140,7 @@ function validate(data) {
           l.ref !== 'executive' &&
           !purchases.has(l.ref) &&
           (l.amount === -goods[l.ref][2] * 100 ||
-            (has(previousPhonePrices, l.ref) && l.amount === -previousPhonePrices[l.ref] * 100)) &&
+            (has(previousPrices, l.ref) && previousPrices[l.ref].includes(-l.amount / 100))) &&
           balance >= -l.amount,
       )
       purchases.add(l.ref)
@@ -278,7 +304,7 @@ function settingsView(h) {
         .map(([id, v]) => act(v + '  ›', 'go:' + id))
         .join(
           '',
-        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 1.0 · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
+        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 1.2 · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
       'Профиль',
       'go:profile',
     )
@@ -311,6 +337,12 @@ function settingsView(h) {
         s.phone,
       ) +
       select(
+        'Интерфейс этой модели',
+        'interfaceMode',
+        { native: 'Свой стиль телефона', classic: 'Стандартный · Executive V1' },
+        s.interfaces?.[s.phone] || 'native',
+      ) +
+      select(
         'Качество графики',
         'quality',
         {
@@ -341,6 +373,12 @@ function settingsView(h) {
     out += act('Прослушать', 'listen')
   }
   layout(name, '<form>' + out + '<button class="btn primary">Сохранить</button></form>', 'Сохранить', 'submit')
+  if (h.id === 'phone') {
+    const { phone, interfaceMode } = page.querySelector('form').elements
+    const draft = { ...s.interfaces }
+    interfaceMode.onchange = () => { draft[phone.value] = interfaceMode.value }
+    phone.onchange = () => { interfaceMode.value = draft[phone.value] || 'native' }
+  }
 }
 const pass = () => page.querySelector('[name=password]')?.value || ''
 $('#import').onchange = (e) => {
@@ -432,6 +470,10 @@ function valuesFrom(form) {
   let values = { ...db.settings }
   for (let el of form.elements) {
     if (!el.name) continue
+    if (el.name === 'interfaceMode') {
+      values.interfaces = { ...values.interfaces, [form.elements.phone.value]: el.value }
+      continue
+    }
     values[el.name] =
       el.type === 'checkbox' ? el.checked : typeof values[el.name] === 'number' ? Number(el.value) : el.value
   }

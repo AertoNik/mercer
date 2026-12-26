@@ -67,7 +67,7 @@ function header() {
   $('header').innerHTML =
     `<span><i aria-hidden="true" class="signal"></i><b>MERCER</b></span><span>✓ ${v.done}/${v.total}</span><span>${v.time}${db.settings.format === '12' ? (new Date().getHours() < 12 ? ' AM' : ' PM') : ''}<i class="battery" aria-hidden="true"></i></span>`
   Catalog.decorate(here().prefs || db.settings)
-  document.body.classList.toggle('platinum', db.settings.phone === 'platinum')
+  document.body.classList.toggle('platinum', document.body.dataset.phone === 'platinum')
   document.body.classList.toggle('burgundy', db.settings.theme)
   document.body.classList.toggle('reduce', db.settings.reduce)
 }

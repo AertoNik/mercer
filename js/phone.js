@@ -86,17 +86,23 @@ const Phone = (() => {
   function interior(boot = false) {
     return Art.canvas(480, 716, (c, w, h) => {
       const g = c.createLinearGradient(0, 0, 0, h)
-      const [deep, mid, accent] = Catalog.palette(code, settings)
+      const style = Catalog.interfaceFor(code, settings)
+      const [deep, mid, accent] = Catalog.palette(style, settings)
       g.addColorStop(0, mid)
       g.addColorStop(1, deep)
       c.fillStyle = g
       c.fillRect(0, 0, w, h)
       if (boot) {
         Art.words(c, 'MERCER', 240, 346, 66, 'white', 'Georgia', 8)
-        Art.words(c, 'OS   1.0', 240, 425, 25, '#acd5e7', 'Arial', 8)
+        Art.words(c, 'OS   1.2', 240, 425, 25, '#acd5e7', 'Arial', 8)
         return
       }
       Art.words(c, 'MERCER     ·     ' + info.time, 240, 52, 30, accent, 'Arial', 3)
+      const pale = style === 'compact' && Catalog.active('Обои', settings) === 'plain'
+      if (pale) {
+        c.fillStyle = '#c8dbb8'
+        c.fillRect(0, 84, w, 536)
+      }
       const titles = [
         'Задачи',
         'Привычки',
@@ -112,12 +118,12 @@ const Phone = (() => {
         let x = 82 + (i % 3) * 158,
           y = 155 + Math.floor(i / 3) * 176
         if (i === (api.selected?.() || 0)) {
-          c.fillStyle = accent + '48'
+          c.fillStyle = pale ? deep : accent + '48'
           c.fillRect(x - 73, y - 61, 146, 148)
         }
         if (api.icons?.[i]?.naturalWidth) c.drawImage(api.icons[i], x - 44, y - 43, 88, 88)
         else Art.words(c, String(i + 1), x, y, 65)
-        Art.words(c, v, x, y + 64, 24)
+        Art.words(c, v, x, y + 64, 24, pale && i !== (api.selected?.() || 0) ? '#122f28' : 'white')
       })
       Art.words(c, testing ? 'ПРОСМОТР' : 'Нажмите для работы', 240, 662, 26)
     })
@@ -329,6 +335,7 @@ const Phone = (() => {
   }
   function resize() {
     if (!renderer || flat) return
+    if (panel) releasePanel()
     cam.aspect = innerWidth / innerHeight
     cam.updateProjectionMatrix()
     const cap =
@@ -347,6 +354,10 @@ const Phone = (() => {
       toast('Не удалось загрузить модель. Проверьте доступность WebGL и файла модели.')
       return
     }
+    if (panel) {
+      releasePanel()
+      work.hidden = true
+    }
     flat = true
     ready = true
     canvas.hidden = shadow.hidden = true
@@ -354,6 +365,7 @@ const Phone = (() => {
     paint()
   }
   async function load(id, opts, show = true) {
+    releasePanel()
     let token = ++serial
     anim = null
     current = focus = turn = tip = tilt = 0
@@ -393,6 +405,42 @@ const Phone = (() => {
     } catch (err) {
       if (token === serial) fallbackMode(err)
     }
+  }
+  // Keep the live OS on the projected LCD. As the camera approaches, release
+  // the display edges to the available viewport, including the safe insets.
+  const topLeft = new THREE.Vector3(), bottomRight = new THREE.Vector3()
+  let panel
+  function releasePanel() {
+    panel = null
+    work.inert = false
+    work.classList.remove('tracking')
+    work.style.removeProperty('transform')
+    work.style.removeProperty('--aspect')
+    stage.style.removeProperty('opacity')
+  }
+  function trackPanel() {
+    if (!panel) {
+      work.hidden = false
+      work.inert = true
+      work.classList.add('tracking')
+      api.show()
+      panel = work.getBoundingClientRect()
+    }
+    const { width, height } = display.geometry.parameters
+    topLeft.set(-width / 2, height / 2, 0).applyMatrix4(display.matrixWorld).project(cam)
+    bottomRight.set(width / 2, -height / 2, 0).applyMatrix4(display.matrixWorld).project(cam)
+    const w = (bottomRight.x - topLeft.x) * innerWidth / 2
+    const h = (topLeft.y - bottomRight.y) * innerHeight / 2
+    const x = (2 + topLeft.x + bottomRight.x) * innerWidth / 4
+    const y = (2 - topLeft.y - bottomRight.y) * innerHeight / 4
+    const k = 1 - ease(focus)
+    const dx = (x - panel.left - panel.width / 2) * k
+    const dy = (y - panel.top - panel.height / 2) * k
+    const sx = 1 + (w / panel.width - 1) * k
+    const sy = 1 + (h / panel.height - 1) * k
+    work.style.transform = 'translate(-50%,-50%) translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + sx + ',' + sy + ')'
+    work.style.setProperty('--aspect', sx / sy)
+    stage.style.opacity = 1 - ease(clamp((focus - 0.45) / 0.55))
   }
   function pose(t) {
     const slider = code === 'onyx' || code === 'titanium',
@@ -445,21 +493,21 @@ const Phone = (() => {
       const seg = (v, x, y) => ease(clamp((v - x) / (y - x)))
       if (anim.type === 'open') {
         current = seg(u, 0, anim.auto ? 0.6 : 1)
-        focus = anim.auto ? seg(u, 0.69, 1) : 0
+        focus = anim.auto ? seg(u, 0.63, 1) : 0
         if (current > 0.94 && !anim.lit) {
           anim.lit = true
           sound('lock')
           sound('light')
-          if (!flat) replace(display, interior(settings.intro && anim.auto))
+          if (!flat && settings.intro && anim.auto) replace(display, interior(true))
         }
-        if (u > (anim.auto ? 0.83 : 0.99) && !anim.menu) {
+        if (u >= (anim.auto ? 0.63 : 0.99) && !anim.menu) {
           anim.menu = true
-          if (!flat) replace(display, interior())
+          if (!flat && testing) replace(display, interior())
           if (settings.intro) sound('boot')
         }
       } else if (anim.type === 'close') {
         focus = anim.from * (1 - seg(u, 0, 0.36))
-        current = 1 - seg(u, anim.from ? 0.33 : 0, 1)
+        current = 1 - seg(u, anim.from ? 0.42 : 0, 1)
       } else focus = anim.type === 'zoom' ? ease(u) : 1 - ease(u)
       if (u >= 1) {
         let type = anim.type
@@ -468,11 +516,13 @@ const Phone = (() => {
         if (view === 'focus') {
           stage.hidden = true
           work.hidden = false
-          work.classList.add('reveal')
-          api.show()
+          if (!panel) api.show()
+          releasePanel()
           return
         }
         if (view === 'closed') {
+          releasePanel()
+          work.hidden = true
           sound(frontFacing() ? 'lock' : 'close')
           paint()
         }
@@ -482,22 +532,35 @@ const Phone = (() => {
       queue()
     }
     if (!flat && display) {
-      display.visible = code === 'revolve' ? current < 0.08 || current > 0.94 : frontFacing() || current > 0.78
+      const live = !testing && current === 1 && (anim?.type !== 'open' || anim.menu)
+      if (!live && panel) {
+        releasePanel()
+        work.hidden = true
+      }
+      // The standby LCD stays on a slider. A clamshell lights up only at the latch.
+      const standby = frontFacing() && (code !== 'revolve' || current < 0.08)
+      const booting = anim?.type === 'open' && anim.auto && settings.intro && anim.lit
+      display.visible = !live && (standby || booting || (testing && current > 0.94))
       for (let key of backlight) key.material.opacity = 0.42 + 0.58 * clamp((current - 0.61) * 3.45)
       pose(t)
+      if (live) trackPanel()
     }
   }
   function transition(type, skip = false) {
     if (!ready || anim) return
     stage.hidden = false
-    work.hidden = true
-    work.classList.remove('reveal')
+    if (view !== 'focus' && !panel) work.hidden = true
+    if (flat) work.hidden = true
+    if (type === 'zoom' && panel && here().id !== 'home') api.show()
     const auto = !testing && (settings.auto || flat)
     if (type === 'close' || type === 'out') {
       focus = view === 'focus' ? 1 : 0
       current = 1
       turn = tip = tilt = 0
-      paint()
+      if (!flat && !testing && frontFacing() && type === 'close') {
+        info = api.status()
+        replace(display, frontLCD(code, settings, info, Art.cover(info, Catalog.palette(code, settings)[2])))
+      }
     }
     state(type === 'open' || type === 'zoom' ? 'opening' : 'closing')
     anim = {
@@ -506,7 +569,7 @@ const Phone = (() => {
       auto,
       start: performance.now(),
       length:
-        skip || reduced() || flat ? 1 : type === 'open' ? (auto ? 1550 : 890) : type === 'close' ? 1000 : 390,
+        skip || reduced() || flat ? 1 : type === 'open' ? (auto ? 1720 : 890) : type === 'close' ? 1160 : 580,
     }
     if (type === 'open' || type === 'close')
       sound(
@@ -520,7 +583,7 @@ const Phone = (() => {
                 ? 'release'
                 : type,
       )
-    if (type === 'open' && code === 'prestige' && !flat) replace(display, interior(settings.intro))
+    if (type === 'open' && code === 'prestige' && settings.intro && !flat) replace(display, interior(true))
     queue()
   }
   function hardware(key) {
@@ -529,7 +592,6 @@ const Phone = (() => {
     else if (key === 'back' || key === 'wake' || key === 'Lock') transition('close')
     else if (key === 'left' || key === 'right' || key === 'up' || key === 'down') {
       api.select({ left: -1, right: 1, up: -3, down: 3 }[key])
-      replace(display, interior())
       queue()
     } else {
       api.choose(key)
@@ -686,6 +748,7 @@ const Phone = (() => {
       return flat
     },
     resume() {
+      releasePanel()
       state('focus')
       work.hidden = false
       stage.hidden = true

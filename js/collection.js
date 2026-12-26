@@ -44,6 +44,7 @@ const Catalog = (() => {
     group === 'Телефоны'
       ? s.phone
       : Object.keys(goods).find((id) => goods[id][0] === group && s[id]) || defaults[group][0]
+  const interfaceFor = (phone, s) => s.interfaces?.[phone] === 'classic' ? 'executive' : phone
   function palette(phone, s) {
     if (s.theme) return ['#290b10', '#803441', '#ffb79d']
     if (s.forest) return ['#062224', '#246556', '#a4f4cc']
@@ -55,10 +56,11 @@ const Catalog = (() => {
   function decorate(s) {
     environment(s)
     const body = document.body
-    body.dataset.phone = s.phone
+    body.dataset.device = s.phone
+    body.dataset.phone = interfaceFor(s.phone, s)
     body.dataset.wallpaper = active('Обои', s)
     body.dataset.case = active('Корпуса', s)
-    const p = palette(s.phone, s)
+    const p = palette(body.dataset.phone, s)
     ;['--deep', '--mid', '--accent'].forEach((k, i) => body.style.setProperty(k, p[i]))
   }
   function choose(s, id, group) {
@@ -325,5 +327,5 @@ const Catalog = (() => {
   }
   document.addEventListener('pointerout', relax)
   document.addEventListener('pointerup', relax)
-  return { card, view, handle, apply, decorate, environment, active, preview, catalogue, sms, palette }
+  return { card, view, handle, apply, decorate, environment, active, preview, catalogue, sms, palette, interfaceFor }
 })()
