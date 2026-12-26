@@ -1,0 +1,314 @@
+'use strict'
+const names = [
+  'Задачи',
+  'Привычки',
+  'Календарь',
+  'Заметки',
+  'Статистика',
+  'Дневник',
+  'Банк',
+  'Карьера',
+  'Настройки',
+]
+const routes = ['task', 'habit', 'calendar', 'note', 'stats', 'diary', 'bank', 'career', 'settings']
+const icons = names.map((_, i) => {
+  const img = new Image()
+  img.alt = ''
+  img.src = window.localIcons?.[i] || './assets/icons/' + i + '.svg'
+  return img
+})
+const page = $('#page')
+let path = [{ id: 'home' }],
+  selected = 0,
+  toastTimer,
+  footerAction,
+  working = false,
+  autosaving = Promise.resolve()
+const here = () => path[path.length - 1]
+const esc = (s) =>
+  String(s ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+const act = (s, id, cls = 'btn', extra = '') =>
+  `<button type="button" class="${cls}" data-a="${esc(id)}" ${extra}>${s}</button>`
+const title = (s) => `<div class="caption">${s}</div>`
+const emptyMsg = (s) => `<div class="empty">${s}</div>`
+const input = (s, k, v = '', type = 'text', attr = '') =>
+  `<label>${s}<input type="${type}" name="${k}" value="${esc(v)}" ${attr}></label>`
+const fieldDate = (k, d, s = 'Дата', extra = '') =>
+  input(s, k, d, 'date', 'required min="1900-01-01" max="2199-12-31" ' + extra)
+const area = (s, k, v = '', cls = '') =>
+  `<label class="${cls === 'big' ? 'editor' : ''}">${s}<textarea name="${k}" class="${cls}">${esc(v)}</textarea></label>`
+const select = (s, k, options, v) =>
+  `<label>${s}<select name="${k}">${Object.entries(options)
+    .map(([a, b]) => `<option value="${esc(a)}" ${String(v) === a ? 'selected' : ''}>${esc(b)}</option>`)
+    .join('')}</select></label>`
+const check = (s, k, v) => `<label><input type="checkbox" name="${k}" ${v ? 'checked' : ''}>${esc(s)}</label>`
+const tabs = (options, key, value) =>
+  `<div class="strip">${Object.entries(options)
+    .map(([id, s]) => act(s, key + ':' + id, id == value ? 'on' : ''))
+    .join('')}</div>`
+const split = (s, n) => `<div class="between"><span>${s}</span><b>${n}</b></div>`
+function toast(s, t = 2700) {
+  clearTimeout(toastTimer)
+  $('#toast').textContent = s
+  toastTimer = setTimeout(() => ($('#toast').textContent = ''), t)
+}
+function fail(e) {
+  if (!(e instanceof Error) || e instanceof TypeError) console.error(e)
+  Sound.play('error')
+  toast(e.message || 'Ошибка сохранения', 5000)
+}
+function header() {
+  let v = coverInfo()
+  $('header').innerHTML =
+    `<span><i aria-hidden="true" class="signal"></i><b>MERCER</b></span><span>✓ ${v.done}/${v.total}</span><span>${v.time}${db.settings.format === '12' ? (new Date().getHours() < 12 ? ' AM' : ' PM') : ''}<i class="battery" aria-hidden="true"></i></span>`
+  document.body.classList.toggle('wall', db.settings.wall)
+  document.body.classList.toggle('platinum', db.settings.phone === 'platinum')
+  document.body.classList.toggle('burgundy', db.settings.theme)
+  document.body.classList.toggle('reduce', db.settings.reduce)
+}
+function layout(heading, html, center = 'Выбрать', action = 'first', sub = '') {
+  header()
+  footerAction = action
+  $('#title').innerHTML = '<span>' + esc(heading) + '</span><small>' + esc(sub) + '</small>'
+  page.className = here().id === 'home' ? 'menu' : ''
+  page.innerHTML = html
+  $('footer').innerHTML =
+    act('Меню', 'home', '') +
+    act(center, 'center', '') +
+    act('Назад', 'back', '', 'aria-label="' + (path.length === 1 ? 'Назад · весь телефон' : 'Назад') + '"')
+  page.scrollTop = here().scroll || 0
+}
+function go(id, extra = {}) {
+  here().scroll = page.scrollTop
+  path.push({ id, ...extra })
+  render()
+}
+function home() {
+  path = [{ id: 'home' }]
+  render()
+}
+function back() {
+  Sound.play('back')
+  if (path.length > 1) {
+    path.pop()
+    render()
+  } else Phone.transition(Phone.flat ? 'close' : 'out')
+}
+function refresh() {
+  here().scroll = page.scrollTop
+  render()
+}
+function render() {
+  const h = here()
+  const i = routes.indexOf(h.id)
+  if (i >= 0) selected = i
+  if (h.id === 'home') {
+    layout(
+      'Главное меню',
+      `<div class="grid">${names.map((s, i) => act(`<span>${s}</span>`, 'go:' + routes[i], i === selected ? 'selected' : '')).join('')}</div><div class="menuLine">${esc(new Date().toLocaleDateString('ru', { weekday: 'long', day: 'numeric', month: 'long' }))}</div>`,
+      'Выбрать',
+      'select',
+      'OS 1.0',
+    )
+    page.querySelectorAll('.grid button').forEach((b, i) => b.prepend(icons[i]))
+  } else if (!organizerView(h) && !financeView(h)) settingsView(h)
+}
+function choose(k) {
+  if (k === 'menu' || k === '0') path = [{ id: 'home' }]
+  else {
+    const ix = /^[1-9]$/.test(k) ? +k - 1 : selected
+    path = [{ id: 'home' }, { id: routes[ix] }]
+  }
+}
+function highlight(n) {
+  selected = (selected + n + 9) % 9
+  Sound.play('nav')
+  document.querySelectorAll('.grid button').forEach((b, i) => b.classList.toggle('selected', i === selected))
+}
+async function dispatch(key) {
+  let [a, b, c] = key.split(':')
+  if (a === 'center') return dispatch(footerAction)
+  if (a === 'first') {
+    page.querySelector('button,summary,input,textarea,select')?.click()
+    return
+  }
+  if (
+    here().id === 'write' &&
+    here().failed &&
+    ['home', 'back'].includes(a) &&
+    !confirm('Последнее изменение не сохранилось. Выйти из редактора?')
+  )
+    return
+  if (a === 'home') return home()
+  if (a === 'back') return back()
+  if (a === 'select') return go(routes[selected])
+  if (a === 'go') return go(b)
+  if (a === 'submit') {
+    page.querySelector('form').requestSubmit()
+    return
+  }
+  if (a === 'close') {
+    path = [{ id: 'home' }]
+    return Phone.transition('close')
+  }
+  if (a === 'wide') {
+    if (Phone.flat) return toast('Обзор корпуса доступен в режиме WebGL.')
+    path = [{ id: 'home' }]
+    return Phone.transition('out')
+  }
+  if (await organizerAction(a, b, c)) return
+  if (await financeAction(a, b, c)) return
+  await settingsAction(a, b, c)
+}
+async function run(fn) {
+  if (working) return
+  working = true
+  try {
+    await autosaving
+    await fn()
+  } catch (err) {
+    fail(err)
+  } finally {
+    working = false
+  }
+}
+$('#work').onclick = (e) => {
+  const btn = e.target.closest('button[data-a]')
+  if (!btn) return
+  Sound.unlock()
+  const key = btn.dataset.a
+  if (!['back', 'tick'].includes(key.split(':')[0])) Sound.play('confirm')
+  if (key === 'center' && footerAction === 'submit') return page.querySelector('form').requestSubmit()
+  run(() => dispatch(key))
+}
+page.onsubmit = (e) => {
+  e.preventDefault()
+  let form = e.target,
+    f = new FormData(form)
+  run(async () => {
+    if (await organizerSubmit(form, f)) return
+    if (await financeSubmit(form, f)) return
+    await settingsSubmit(form, f)
+  })
+}
+page.oninput = (e) => {
+  const h = here()
+  if (e.target.name === 'search') filterEntries(e.target.value)
+  else if (h.id === 'write') saveText(e.target.form)
+  if (e.target.name === 'repeat') $('#customDays').hidden = e.target.value !== 'custom'
+}
+page.onchange = (e) => {
+  if (e.target.name === 'jump' && e.target.value) {
+    here().day = e.target.value
+    refresh()
+  }
+}
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea,[contenteditable]')) return
+  const k = e.key
+  if (Phone.view !== 'focus') {
+    if (Phone.testing && e.target.closest('nav')) return
+    if (k === ' ' || k === 'Enter') e.preventDefault()
+    Phone.key(k)
+    return
+  }
+  if (k === 'Escape') return run(() => dispatch('back'))
+  if (k === 'Enter' && e.target.closest('button,summary')) return
+  if (/^[1-9]$/.test(k)) {
+    choose(k)
+    render()
+    return
+  }
+  if (here().id === 'home') {
+    if (k.startsWith('Arrow')) {
+      e.preventDefault()
+      highlight({ ArrowUp: -3, ArrowLeft: -1, ArrowDown: 3, ArrowRight: 1 }[k])
+      page.querySelector('.selected')?.focus()
+    }
+    if (k === 'Enter') go(routes[selected])
+  } else if (k === 'Enter') $('footer button:nth-child(2)').click()
+  else if (k === 'ArrowDown' || k === 'ArrowUp') {
+    let items = [...page.querySelectorAll('button,summary,input,select,textarea')].filter(
+      (el) => el.offsetHeight,
+    )
+    let j = items.indexOf(document.activeElement)
+    if (items.length) {
+      e.preventDefault()
+      items[(j + (k === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus()
+    }
+  }
+})
+function rephone() {
+  const s = db.settings
+  Phone.load(s.phone, s, false)
+  header()
+}
+async function boot() {
+  try {
+    await Store.open()
+  } catch (e) {
+    fail(e)
+    return
+  }
+  await Phone.init({
+    settings: db.settings,
+    status: coverInfo,
+    icons,
+    selected: () => selected,
+    select: highlight,
+    choose,
+    show: render,
+    sound: Sound.play,
+    unlock: Sound.unlock,
+    volume: (n) =>
+      Store.save(() => {
+        db.settings.volume = Math.max(0, Math.min(100, db.settings.volume + n))
+      })
+        .then(() => toast('Громкость · ' + db.settings.volume + '%'))
+        .catch(fail),
+    exit() {
+      Phone.resume()
+      rephone()
+    },
+  })
+  let d = today(),
+    last = clock()
+  function tick() {
+    if (document.hidden) return
+    if (last !== clock() || today() !== d) {
+      last = clock()
+      Phone.paint()
+      header()
+      if (today() !== d && ['task', 'habit', 'home', 'bank', 'stats'].includes(here().id)) render()
+      d = today()
+    }
+  }
+  setInterval(tick, 8000)
+  document.addEventListener('visibilitychange', tick)
+  if (Store.local) toast('Используется резервное хранилище браузера')
+  if ('serviceWorker' in navigator && location.protocol !== 'file:' && isSecureContext)
+    navigator.serviceWorker
+      .register('./service-worker.js', { updateViaCache: 'none' })
+      .catch((e) => console.warn(e))
+}
+function viewport() {
+  let v = window.visualViewport
+  if (!v || v.scale !== 1) return
+  if (!document.activeElement.matches('input,textarea,select') || v.height >= innerHeight - 80) {
+    $('#work').style.maxHeight = ''
+    $('#work').style.top = ''
+    return
+  }
+  $('#work').style.maxHeight = Math.max(180, v.height - 10) + 'px'
+  $('#work').style.top = v.offsetTop + v.height / 2 + 'px'
+}
+window.addEventListener('resize', viewport)
+document.addEventListener('focusout', () => requestAnimationFrame(viewport))
+window.visualViewport?.addEventListener('resize', viewport)
+window.visualViewport?.addEventListener('scroll', viewport)
+boot()

@@ -1,0 +1,540 @@
+'use strict'
+const week = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+const allDays = [0, 1, 2, 3, 4, 5, 6]
+const repeats = {
+  none: 'Без повторения',
+  daily: 'Каждый день',
+  work: 'По будням',
+  custom: 'Выбрать дни',
+  week: 'Каждую неделю',
+  month: 'Каждый месяц',
+}
+const units = {
+  check: 'Отметка',
+  number: 'Количество',
+  minutes: 'Минуты',
+  steps: 'Шаги',
+  custom: 'Своё значение',
+}
+const symbols = ['◆', '✦', '◎', '△', '◒', '✚', '♢', '◈']
+const moods = ['Спокойное', 'Отличное', 'Хорошее', 'Усталость', 'Грусть', 'Тревога']
+const byId = (list, id) => list.find((x) => x.id === id)
+const textValue = (f, k) => String(f.get(k) ?? '').trim()
+function required(f, k = 'name') {
+  let s = textValue(f, k)
+  if (!s) throw Error('Введите название')
+  return s
+}
+function daysField(days) {
+  return (
+    '<div class="days">' +
+    week
+      .map(
+        (name, i) =>
+          `<label><input type="checkbox" name="days" value="${i}" ${days.includes(i) ? 'checked' : ''}><span>${name}</span></label>`,
+      )
+      .join('') +
+    '</div>'
+  )
+}
+function row(x, d) {
+  const m = mark(x, d),
+    yes = m?.done,
+    habit = x.kind === 'habit'
+  let sub = [
+    short(d),
+    x.time,
+    x.priority === 'high' ? 'Важно' : '',
+    x.repeat && x.repeat !== 'none' ? repeats[x.repeat] : '',
+  ].filter(Boolean)
+  if (habit) {
+    if (x.unit !== 'check') sub.push((m?.value || 0) + ' / ' + x.goal + ' ' + (x.custom || units[x.unit]))
+    sub.push('Серия ' + streak(x).current)
+  }
+  if (!yes && x.price) sub.push('+' + money(x.price))
+  if (yes) sub.push(money(m.amount))
+  let icon = habit ? `<span style="color:${x.color}">${symbols[x.icon]} </span>` : ''
+  return `<div class="row">${act('<i>' + (yes ? '✓' : '') + '</i>', 'tick:' + x.id + ':' + d, 'tick ' + (yes ? 'yes' : ''), 'aria-label="' + (yes ? 'Отменить' : 'Выполнить') + ' ' + esc(x.name) + '" ' + (d > today() ? 'disabled' : '') + ' aria-pressed="' + !!yes + '"')}${act(`<b class="${yes ? 'strike' : ''}">${icon}${esc(m?.name || x.name)}</b><small>${esc(sub.join(' · '))}</small>`, (habit ? 'track:' : 'edit:') + x.id + ':' + d, 'content')}</div>`
+}
+function listView(h) {
+  const habit = h.id === 'habit',
+    kind = h.id,
+    t = today()
+  h.tab ??= 'now'
+  const tabsMap = habit
+    ? { now: 'Сегодня', all: 'Все', past: 'История' }
+    : { now: 'Сегодня', next: 'Впереди', past: 'Готово' }
+  let body = tabs(tabsMap, 'tab', h.tab),
+    rows = []
+  if (h.tab === 'past') {
+    rows = Object.values(db.marks)
+      .filter((m) => m.done && byId(db.items, m.id)?.kind === kind)
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .map((m) => row(byId(db.items, m.id), m.date))
+  } else if (h.tab === 'next') {
+    let end = shift(t, 30)
+    for (let d of dates(shift(t, 1), end)) for (let x of plan(d, 'task')) rows.push(row(x, d))
+    for (let x of db.items
+      .filter((x) => !x.removed && x.kind === 'task' && x.date > end)
+      .sort((a, b) => a.date.localeCompare(b.date)))
+      rows.push(row(x, x.date))
+    body += title('Ближайшие 30 дней и более поздние задачи')
+  } else if (h.tab === 'all') {
+    rows = db.items
+      .filter((x) => x.kind === kind && !x.removed)
+      .map((x) =>
+        scheduled(x, t) || mark(x, t)
+          ? row(x, t)
+          : `<div class="row">${act(esc(x.name) + '<small>' + (x.rules.at(-1).paused ? 'Пауза' : 'Выходной') + '</small>', 'track:' + x.id + ':' + t, 'content')}</div>`,
+      )
+  } else {
+    let xs = plan(t, kind)
+      .filter((x) => !x.removed)
+      .sort(
+        (a, b) =>
+          Number(done(a, t)) - Number(done(b, t)) ||
+          Number(b.priority === 'high') - Number(a.priority === 'high') ||
+          (a.time || '').localeCompare(b.time || ''),
+      )
+    rows = xs.map((x) => row(x, t))
+    if (!habit) {
+      const overdue = db.items.filter(
+        (x) => x.kind === 'task' && !x.removed && x.date < t && x.repeat === 'none' && !done(x, x.date),
+      )
+      if (overdue.length) rows.push(title('Просроченные'), ...overdue.map((x) => row(x, x.date)))
+    }
+  }
+  let add = habit ? 'Новая привычка' : 'Новая задача'
+  layout(
+    habit ? 'Привычки' : 'Задачи',
+    body +
+      `<div class="pad">${act('＋ ' + add, 'new:' + kind, 'btn primary')}</div>` +
+      (rows.join('') ||
+        emptyMsg(
+          h.tab === 'past'
+            ? 'Здесь появятся выполненные записи.'
+            : habit
+              ? 'Нет привычек на этот день'
+              : 'Список пуст',
+        )),
+    'Добавить',
+    'new:' + kind,
+    short(t),
+  )
+}
+function editView(h) {
+  const x = byId(db.items, h.item) || {
+    name: '',
+    date: h.day || today(),
+    days: allDays,
+    price: 10000,
+    color: '#346d89',
+    goal: 1,
+  }
+  const habit = h.kind === 'habit',
+    locked = h.item && Object.values(db.marks).some((m) => m.id === h.item)
+  const dayPicker = daysField(x.days)
+  let common =
+    input('Название', 'name', x.name, 'text', 'required maxlength="180" autocomplete="off"') +
+    fieldDate('date', x.date, habit ? 'Дата начала' : 'Дата', locked ? 'readonly' : '') +
+    input(
+      'Награда · виртуальные $',
+      'price',
+      x.price / 100,
+      'number',
+      'required step="0.01" min="0" max="10000000" inputmode="decimal"',
+    ) +
+    `<div class="strip">${[25, 50, 100, 150, 250, 500].map((n) => act('$' + n, 'price:' + n, '', 'title="' + { 25: 'Минимальная', 50: 'Простая', 100: 'Обычная', 150: 'Средняя', 250: 'Сложная', 500: 'Очень сложная' }[n] + '"')).join('')}</div>`
+  if (locked)
+    common +=
+      '<small>Сумма и дата прошлых выполнений сохранены. Чтобы перенести задачу, сначала отмените выполнение.</small>'
+  let category = select('Категория', 'category', db.categories, x.category ?? 4)
+  let extra = habit
+    ? dayPicker +
+      select('Режим', 'unit', units, x.unit) +
+      input('Цель', 'goal', x.goal, 'number', 'step="any" min="0.001" max="100000000" required') +
+      `<details><summary>Оформление и категория</summary>${input('Своя единица', 'custom', x.custom)}${category}<div class="flex">${select('Значок', 'icon', symbols, x.icon)}${input('Цвет', 'color', x.color, 'color')}</div></details>`
+    : `<details ${x.repeat && x.repeat !== 'none' ? 'open' : ''}><summary>Описание, время и повтор</summary>${area('Описание', 'description', x.description)}${input('Время', 'time', x.time, 'time')}${category}${select('Приоритет', 'priority', { normal: 'Обычный', high: 'Высокий', low: 'Низкий' }, x.priority)}${select('Повторение', 'repeat', repeats, x.repeat)}<div id="customDays" ${x.repeat === 'custom' ? '' : 'hidden'}>${dayPicker}</div></details>`
+  if (h.day && x.kind === 'task' && x.repeat !== 'none' && !mark(x, h.day) && scheduled(x, h.day)) {
+    extra += `<details><summary>Перенести только ${short(h.day)}</summary>${fieldDate('moveTo', shift(h.day, 1), 'Новая дата')}${act('Перенести без изменения серии', 'reschedule')}</details>`
+  }
+  let remove = h.item
+    ? act('Удалить' + (x.repeat && x.repeat !== 'none' ? ' серию' : ''), 'remove:' + x.id, 'btn danger')
+    : ''
+  layout(
+    h.item ? 'Изменить' : habit ? 'Новая привычка' : 'Новая задача',
+    `<form>${common}${extra}<button class="btn primary">Сохранить</button>${remove}</form>`,
+    'Сохранить',
+    'submit',
+  )
+  if (!h.item) page.querySelector('input').focus({ preventScroll: true })
+}
+function month(d, activity) {
+  let first = d.slice(0, 7) + '-01',
+    n = new Date(date(d).getFullYear(), date(d).getMonth() + 1, 0).getDate()
+  let out = `<div class="strip">${act('◀', 'month:-1', '', 'aria-label="Предыдущий месяц"')}<b>${date(d).toLocaleDateString('ru', { month: 'long', year: 'numeric' })}</b>${act('▶', 'month:1', '', 'aria-label="Следующий месяц"')}</div>`
+  out +=
+    '<div class="month">' +
+    week.map((w) => '<small>' + w + '</small>').join('') +
+    '<i></i>'.repeat(weekday(first))
+  for (let i = 1; i <= n; i++) {
+    let v = d.slice(0, 8) + pad(i),
+      state = activity(v)
+    out += act(
+      i + (state ? '<i class="dot ' + state + '"></i>' : ''),
+      'day:' + v,
+      (v === d ? 'on ' : '') + (v === today() ? 'now' : ''),
+      'aria-label="' + v + '"',
+    )
+  }
+  return out + '</div>'
+}
+function calendar(h) {
+  let d = (h.day ??= today()),
+    xs = plan(d)
+  let out = month(d, (v) => {
+    let a = plan(v)
+    return a.length ? (a.every((x) => done(x, v)) ? 'hit' : a.some((x) => done(x, v)) ? 'partial' : 'plan') : ''
+  })
+  out += `<div class="pad"><div class="flex">${fieldDate('jump', d, '')}${act('Сегодня', 'day:' + today())}</div>${split('Заработок за день', money(income(d, d)))}</div>`
+  for (let kind of ['task', 'habit']) {
+    let items = xs.filter((x) => x.kind === kind)
+    out +=
+      title((kind === 'task' ? 'Задачи' : 'Привычки') + ' · ' + items.length) +
+      items.map((x) => row(x, d)).join('')
+  }
+  out += `<div class="pad">${act('＋ Задача на ' + short(d), 'new:task:' + d, 'btn primary')}</div>`
+  layout('Календарь', out, 'Добавить', 'new:task:' + d)
+}
+function track(h) {
+  const x = byId(db.items, h.item),
+    d = h.day,
+    st = streak(x),
+    m = mark(x, d),
+    paused = x.rules.at(-1).paused
+  let out = `<div class="pad"><b>${esc(x.name)}</b><small>Серия · ${st.current} &nbsp; Рекорд · ${st.best} &nbsp; Выполнено · ${Math.round((st.hits * 100) / (st.total || 1))}%</small></div>`
+  out += month(d, (v) => (done(x, v) ? 'hit' : mark(x, v) ? 'partial' : scheduled(x, v) ? 'plan' : ''))
+  if ((scheduled(x, d) || m) && d <= today()) {
+    out +=
+      x.unit === 'check'
+        ? row(x, d)
+        : `<form>${input(short(d) + ' · ' + esc(x.custom || units[x.unit]) + ' / ' + x.goal, 'value', m?.value || 0, 'number', 'min="0" max="1000000000" step="any" required')}<button class="btn primary">Записать</button></form>`
+  } else out += emptyMsg(scheduled(x, d) ? 'Запланировано' : 'Нет плана на этот день')
+  out += `<div class="pad"><div class="flex">${act('Изменить', 'edit:' + x.id)}${act(paused ? 'Возобновить' : 'Пауза', 'pause:' + x.id)}</div><small>Синим отмечен план, зелёным выполнение, жёлтым частичный результат.</small></div>`
+  layout('История привычки', out, 'Сегодня', 'day:' + today())
+}
+function entries(h) {
+  let diary = h.id === 'diary'
+  let items = [...(diary ? db.diary : db.notes)].sort((a, b) =>
+    diary ? b.date.localeCompare(a.date) : b.pin - a.pin || b.updated - a.updated,
+  )
+  let buttons = diary
+    ? act('＋ Запись', 'write:diary', 'btn primary')
+    : act('＋ Заметка', 'write:note', 'btn primary') + act('＋ Список', 'write:list')
+  layout(
+    diary ? 'Дневник' : 'Заметки',
+    `<div class="pad">${input('Поиск', 'search', h.query || '', 'search')}<div class="flex">${buttons}</div></div><div id="results">${items.map((x) => `<div class="row" data-entry="${x.id}">${act(`<b class="ellipsis">${x.pin ? '◆ ' : ''}${esc(x.title || x.body.slice(0, 40) || (x.type === 'list' ? 'Список' : 'Без заголовка'))}</b><small class="ellipsis">${esc(diary ? x.date + ' · ' + x.mood : x.type === 'list' ? x.list.filter((r) => r.checked).length + ' / ' + x.list.length : x.body.slice(0, 90) || short(x.date))}</small>`, 'write:' + x.type + ':' + x.id, 'content')}</div>`).join('')}</div><div class="empty" id="none">Нет записей</div>`,
+    'Создать',
+    diary ? 'write:diary' : 'write:note',
+  )
+  filterEntries(h.query || '')
+}
+function filterEntries(q) {
+  here().query = q
+  let count = 0
+  for (let el of page.querySelectorAll('[data-entry]')) {
+    let x = byId(here().id === 'diary' ? db.diary : db.notes, el.dataset.entry)
+    el.hidden = ![x.title, x.body, x.date, x.mood, x.good, x.improve, x.tomorrow, ...x.list.map((l) => l.text)]
+      .join(' ')
+      .toLowerCase()
+      .includes(q.toLowerCase())
+    if (!el.hidden) count++
+  }
+  $('#none').hidden = count > 0
+}
+function listLine(v = { text: '', checked: false }) {
+  return `<div class="row"><input type="checkbox" aria-label="Куплено" ${v.checked ? 'checked' : ''}><input type="text" value="${esc(v.text)}" aria-label="Пункт списка">${act('×', 'cut', '', 'aria-label="Удалить пункт"')}</div>`
+}
+function writeView(h) {
+  let diary = h.type === 'diary',
+    list = h.type === 'list',
+    x = byId(diary ? db.diary : db.notes, h.item) || { date: today(), list: [] }
+  let out =
+    input('Заголовок', 'title', x.title) +
+    (diary
+      ? `<div class="flex">${fieldDate('date', x.date)}${select(
+          'Настроение',
+          'mood',
+          moods.map((m) => m),
+          moods.indexOf(x.mood),
+        )}</div>`
+      : '')
+  if (list)
+    out +=
+      '<div id="lines">' +
+      (x.list.length ? x.list.map(listLine).join('') : listLine()) +
+      '</div>' +
+      act('＋ Пункт', 'line')
+  else out += area('Текст', 'body', x.body, 'big')
+  if (diary)
+    out += `<details><summary>Итоги и планы</summary>${area('Что получилось', 'good', x.good)}${area('Что улучшить', 'improve', x.improve)}${area('Планы на завтра', 'tomorrow', x.tomorrow)}</details>`
+  else out += check('Закрепить', 'pin', x.pin)
+  layout(
+    diary ? 'Запись' : list ? 'Список' : 'Заметка',
+    `<form class="editor">${out}<div class="flex">${act('Копировать', 'copy')}${act('Удалить', 'deleteText', 'btn danger')}</div></form>`,
+    'Готово',
+    'finish',
+    'Автосохранение',
+  )
+}
+function saveText(form) {
+  const h = here(),
+    f = new FormData(form),
+    diary = h.type === 'diary'
+  let v = {
+    id: h.item,
+    type: h.type,
+    title: f.get('title'),
+    date: f.get('date') || today(),
+    body: f.get('body') || '',
+    pin: f.has('pin'),
+    updated: Date.now(),
+    list: [],
+  }
+  if (diary)
+    Object.assign(v, {
+      mood: moods[+f.get('mood')],
+      good: f.get('good'),
+      improve: f.get('improve'),
+      tomorrow: f.get('tomorrow'),
+    })
+  for (let el of form.querySelectorAll('#lines .row'))
+    v.list.push({ checked: el.children[0].checked, text: el.children[1].value })
+  if (!v.id) {
+    h.item = v.id = uid()
+  }
+  h.failed = false
+  autosaving = Store.save(() => {
+    let arr = diary ? db.diary : db.notes,
+      x = byId(arr, v.id)
+    if (x) Object.assign(x, v)
+    else arr.push(v)
+  }).catch((e) => {
+    h.failed = true
+    fail(e)
+  })
+}
+function organizerView(h) {
+  switch (h.id) {
+    case 'task':
+    case 'habit':
+      listView(h)
+      break
+    case 'edit':
+      editView(h)
+      break
+    case 'calendar':
+      calendar(h)
+      break
+    case 'track':
+      track(h)
+      break
+    case 'diary':
+    case 'note':
+      entries(h)
+      break
+    case 'write':
+      writeView(h)
+      break
+    default:
+      return false
+  }
+  return true
+}
+function setRule(x, paused) {
+  let from = today()
+  x.rules = x.rules.filter((r) => r.from < from)
+  x.rules.push({ from, paused, days: [...x.days] })
+}
+async function toggle(x, d, value) {
+  let prev = mark(x, d),
+    yes = value >= x.goal
+  let notice = await Store.save(() => record(x, d, value))
+  Sound.play(yes ? x.kind : 'back')
+  if (yes && !prev?.done) {
+    setTimeout(() => Sound.play(notice ? 'promotion' : 'credit'), 145)
+    toast(
+      notice ||
+        `MERCER PRIVATE BANK\n+${money(x.price)} · ${x.name.slice(0, 55)}\nБаланс ${money(totals().balance)}`,
+    )
+  } else if (prev?.done)
+    toast('Начисление отменено · ' + money(-prev.amount) + '\nБаланс ' + money(totals().balance))
+  if (notice && !db.settings.reduce)
+    $('#toast').animate?.(
+      [
+        { opacity: 0, scale: '.9' },
+        { opacity: 1, scale: '1' },
+      ],
+      400,
+    )
+  refresh()
+}
+async function organizerAction(a, b, c) {
+  let h = here(),
+    x = byId(db.items, b)
+  switch (a) {
+    case 'tab':
+      h.tab = b
+      h.scroll = 0
+      render()
+      break
+    case 'new':
+      go('edit', { kind: b, day: c })
+      break
+    case 'edit':
+      go('edit', { kind: x.kind, item: b, day: c })
+      break
+    case 'reschedule': {
+      const target = page.querySelector('[name=moveTo]'),
+        item = byId(db.items, h.item)
+      if (!target.reportValidity()) break
+      if (target.value === h.day) throw Error('Выберите другой день.')
+      await Store.save(() => {
+        if (!scheduled(item, h.day) || mark(item, h.day)) throw Error('Выполненную задачу нельзя перенести.')
+        item.skipped = [...(item.skipped || []), h.day]
+        db.items.push({ ...item, id: uid(), date: target.value, repeat: 'none', skipped: [] })
+      })
+      back()
+      toast('Перенесено на ' + short(target.value))
+      break
+    }
+    case 'track':
+      go('track', { item: b, day: c })
+      break
+    case 'price':
+      page.querySelector('[name=price]').value = b
+      break
+    case 'day':
+      h.day = b
+      refresh()
+      break
+    case 'month': {
+      let t = date(h.day)
+      t.setDate(1)
+      t.setMonth(t.getMonth() + Number(b))
+      h.day = day(t)
+      refresh()
+      break
+    }
+    case 'tick':
+      await toggle(x, c, done(x, c) ? 0 : x.goal)
+      break
+    case 'pause':
+      await Store.save(() => setRule(x, !x.rules.at(-1).paused))
+      refresh()
+      break
+    case 'remove':
+      if (confirm('Удалить запись и будущие повторы? Прошлые выполнения останутся в истории.')) {
+        await Store.save(() => {
+          x.removed = true
+        })
+        path.pop()
+        if (here().id === 'track') path.pop()
+        render()
+      }
+      break
+    case 'write':
+      go('write', { type: b, item: c })
+      break
+    case 'line':
+      $('#lines').insertAdjacentHTML('beforeend', listLine())
+      $('#lines .row:last-child input[type=text]').focus()
+      break
+    case 'cut':
+      break
+    case 'finish':
+      saveText(page.querySelector('form'))
+      await autosaving
+      if (!h.failed) back()
+      break
+    case 'deleteText':
+      if (confirm('Удалить запись без возможности отмены?')) {
+        let key = h.type === 'diary' ? 'diary' : 'notes'
+        await Store.save(() => {
+          db[key] = db[key].filter((x) => x.id !== h.item)
+        })
+        back()
+      }
+      break
+    case 'copy': {
+      const form = page.querySelector('form')
+      const data = Array.from(form.querySelectorAll('input[type=text],textarea'), (el) => el.value).join('\n')
+      await copyString(data)
+      break
+    }
+    default:
+      return false
+  }
+  return true
+}
+document.addEventListener('click', (e) => {
+  if (e.target.dataset?.a === 'cut' && confirm('Удалить пункт?')) {
+    e.target.closest('.row').remove()
+    saveText(page.querySelector('form'))
+  }
+})
+async function organizerSubmit(form, f) {
+  const h = here()
+  if (h.id === 'write') {
+    if (h.type === 'list') await organizerAction('line')
+    else await organizerAction('finish')
+    return true
+  }
+  if (h.id === 'track') {
+    await toggle(byId(db.items, h.item), h.day, +f.get('value'))
+    return true
+  }
+  if (h.id !== 'edit') return false
+  let kind = h.kind,
+    habit = kind === 'habit',
+    x = byId(db.items, h.item)
+  let days = f.getAll('days').map(Number),
+    rep = f.get('repeat') || 'none'
+  if ((habit || rep === 'custom') && !days.length) throw Error('Выберите дни недели')
+  let d = f.get('date')
+  const data = {
+    id: x?.id || uid(),
+    kind,
+    name: required(f),
+    date: d,
+    price: cents(f.get('price')),
+    category: +f.get('category'),
+    days,
+    repeat: rep,
+    goal: 1,
+    removed: false,
+  }
+  if (habit) {
+    Object.assign(data, {
+      unit: f.get('unit'),
+      goal: f.get('unit') === 'check' ? 1 : +f.get('goal'),
+      custom: f.get('custom'),
+      color: f.get('color'),
+      icon: +f.get('icon'),
+      rules: x?.rules || [{ from: d, paused: false, days }],
+    })
+    if (x) setRule(data, x.rules.at(-1).paused)
+  } else
+    Object.assign(data, { description: f.get('description'), time: f.get('time'), priority: f.get('priority') })
+  await Store.save(() => {
+    if (x) Object.assign(x, data)
+    else db.items.push(data)
+  })
+  Sound.play('save')
+  path.pop()
+  if (here().id === kind)
+    here().tab = habit && !scheduled(data, today()) ? 'all' : !habit && d > today() ? 'next' : 'now'
+  render()
+  toast('Сохранено', 1200)
+  return true
+}

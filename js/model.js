@@ -1,0 +1,352 @@
+'use strict'
+const $ = (s) => document.querySelector(s)
+const uid = () =>
+  Array.from(crypto.getRandomValues(new Uint32Array(4)), (v) => v.toString(16).padStart(8, '0')).join('')
+const pad = (v) => ('0' + v).slice(-2)
+const day = (d = new Date()) => [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('-')
+const today = () => day()
+const date = (d) => new Date(d + 'T12:00:00')
+function shift(d, n) {
+  let t = date(d)
+  t.setDate(t.getDate() + n)
+  return day(t)
+}
+function* dates(a, b) {
+  for (let d = a; d <= b; d = shift(d, 1)) yield d
+}
+function weekday(d) {
+  return (date(d).getDay() + 6) % 7
+}
+function money(n) {
+  return (
+    (n < 0 ? '−' : '') +
+    '$' +
+    (Math.abs(n) / 100).toLocaleString('en-US', {
+      minimumFractionDigits: n % 100 ? 2 : 0,
+      maximumFractionDigits: 2,
+    })
+  )
+}
+const cents = (n) => Math.round(Number(n) * 100)
+const short = (d) => date(d).toLocaleDateString('ru', { day: 'numeric', month: 'short' })
+const phoneNames = {
+  executive: 'Executive V1',
+  onyx: 'Onyx S2',
+  prestige: 'Prestige 750',
+  platinum: 'Platinum X',
+}
+const ranks = [
+  ['Intern', 'Стажёр', 0, 0],
+  ['Assistant', 'Ассистент', 5000, 5],
+  ['Junior Analyst', 'Младший аналитик', 15000, 12],
+  ['Analyst', 'Аналитик', 35000, 25],
+  ['Senior Analyst', 'Старший аналитик', 75000, 45],
+  ['Manager', 'Менеджер', 150000, 75],
+  ['Director', 'Директор', 300000, 120],
+  ['Vice President', 'Вице-президент', 500000, 180],
+  ['President', 'Президент компании', 1000000, 250],
+  ['Chief Executive Officer', 'Генеральный директор', 2500000, 365],
+]
+const goods = {
+  executive: ['Телефоны', phoneNames.executive, 0],
+  onyx: ['Телефоны', phoneNames.onyx, 25000],
+  prestige: ['Телефоны', phoneNames.prestige, 75000],
+  platinum: ['Телефоны', phoneNames.platinum, 200000],
+  tone: ['Звуки', 'Сигнал Crystal', 500],
+  wall: ['Обои', 'Ночной Манхэттен', 1000],
+  light: ['Подсветка', 'Ледяная мята', 2500],
+  theme: ['Темы', 'Бордо', 5000],
+  card: ['Карты', 'Private Gold', 10000],
+  gold: ['Корпуса', 'Champagne Gold', 500000],
+}
+const defaultSettings = {
+  first: '',
+  last: '',
+  format: '24',
+  date: 'short',
+  phone: 'executive',
+  auto: true,
+  intro: true,
+  reduce: false,
+  quality: 'auto',
+  difficulty: 1,
+  mute: false,
+  volume: 55,
+  mechanics: 65,
+  signals: 55,
+  vibration: false,
+  profile: 'auto',
+  gold: false,
+  card: false,
+  tone: false,
+  wall: false,
+  light: false,
+  theme: false,
+}
+function empty() {
+  return {
+    version: 1,
+    revision: 0,
+    created: today(),
+    settings: { ...defaultSettings },
+    items: [],
+    notes: [],
+    diary: [],
+    metrics: [],
+    rewards: [],
+    marks: {},
+    ledger: [],
+    categories: ['Здоровье', 'Физическое развитие', 'Образование', 'Языки', 'Работа', 'Личная дисциплина'],
+  }
+}
+let db = empty()
+function person() {
+  return [db.settings.first, db.settings.last].join(' ').trim() || 'M. Mercer'
+}
+function clock() {
+  let d = new Date(),
+    h = d.getHours()
+  return pad(db.settings.format === '12' ? h % 12 || 12 : h) + ':' + pad(d.getMinutes())
+}
+function scheduled(x, d) {
+  if (x.removed || d < x.date || x.skipped?.includes(d)) return false
+  let ix = weekday(d)
+  if (x.kind === 'habit') {
+    let rule = x.rules.filter((r) => r.from <= d).at(-1)
+    return Boolean(rule && !rule.paused && rule.days.includes(ix))
+  }
+  if (x.repeat === 'week') return ix === weekday(x.date)
+  if (x.repeat === 'work') return ix < 5
+  if (x.repeat === 'custom') return x.days.includes(ix)
+  if (x.repeat === 'month')
+    return (
+      +d.slice(-2) ===
+      Math.min(+x.date.slice(-2), new Date(date(d).getFullYear(), date(d).getMonth() + 1, 0).getDate())
+    )
+  return x.repeat === 'daily' || d === x.date
+}
+const keyFor = (x, d) => x.id + '_' + d
+const mark = (x, d) => db.marks[keyFor(x, d)]
+const done = (x, d) => !!mark(x, d)?.done
+const plan = (d, kind) => db.items.filter((x) => (!kind || x.kind === kind) && (scheduled(x, d) || mark(x, d)))
+function coverInfo() {
+  let tasks = plan(today(), 'task'),
+    now = new Date()
+  let text =
+    db.settings.date === 'short'
+      ? now.toLocaleDateString('ru', { weekday: 'short', day: 'numeric', month: 'short' })
+      : now.toLocaleDateString('ru')
+  return {
+    date: text.replace(/\./g, db.settings.date === 'short' ? '' : '.'),
+    time: clock(),
+    total: tasks.length,
+    done: tasks.filter((x) => done(x, today())).length,
+  }
+}
+function streak(x) {
+  let best = 0,
+    current = 0,
+    hits = 0,
+    total = 0,
+    t = today()
+  for (let d of dates(x.date, t)) {
+    if (!scheduled(x, d) && !mark(x, d)) continue
+    total++
+    if (done(x, d)) {
+      hits++
+      current++
+      best = Math.max(best, current)
+    } else if (d < t) current = 0
+  }
+  return { best, current, hits, total }
+}
+function totals(data = db) {
+  let balance = 0,
+    salary = 0,
+    bonus = 0,
+    spent = 0,
+    level = 0
+  for (let l of data.ledger) {
+    balance += l.amount
+    if (l.type === 'promotion') {
+      bonus += l.amount
+      level++
+    } else if (l.type === 'purchase' || l.type === 'reward') spent -= l.amount
+    else salary += l.amount
+  }
+  const count = new Set(
+    Object.values(data.marks)
+      .filter((m) => m.done)
+      .map((m) => m.date),
+  ).size
+  return { balance, salary, bonus, spent, level, count }
+}
+function income(d = '', to = '9999') {
+  return db.ledger.reduce(
+    (n, l) => n + (!['purchase', 'reward'].includes(l.type) && l.date >= d && l.date <= to ? l.amount : 0),
+    0,
+  )
+}
+function post(type, amount, title, ref, d = today()) {
+  db.ledger.push({ type, amount, title, ref, id: uid(), date: d, time: new Date().toISOString() })
+}
+function threshold(i) {
+  return [
+    Math.round(ranks[i][2] * db.settings.difficulty) * 100,
+    Math.ceil(ranks[i][3] * db.settings.difficulty),
+  ]
+}
+function promote() {
+  let { level, count, salary } = totals(),
+    notice = ''
+  while (level < ranks.length - 1) {
+    let [cash, days] = threshold(level + 1)
+    if (salary < cash || count < days) break
+    level++
+    let amount = level * 50000
+    post('promotion', amount, ranks[level][0], 'rank' + level)
+    notice = 'Повышение · ' + ranks[level][1] + '\nПремия +' + money(amount)
+  }
+  return notice
+}
+function record(x, d, value) {
+  let k = keyFor(x, d),
+    prev = db.marks[k],
+    yes = value >= x.goal
+  if (d > today() || (!scheduled(x, d) && !prev)) throw Error('Отметка недоступна для этой даты')
+  if (prev?.done && value > 0 && value === prev.value) return ''
+  const reward = prev?.done ? prev.amount : x.price
+  if (!!prev?.done !== yes) post(yes ? x.kind : 'undo', yes ? reward : -reward, x.name, k, d)
+  if (value > 0)
+    db.marks[k] = {
+      date: d,
+      id: x.id,
+      value,
+      done: yes,
+      amount: yes ? reward : 0,
+      category: x.category,
+      name: x.name,
+    }
+  else delete db.marks[k]
+  return promote()
+}
+const owns = (id, s = db) => id === 'executive' || s.ledger.some((l) => l.type === 'purchase' && l.ref === id)
+function buy(id, personal = false) {
+  let reward = personal && db.rewards.find((r) => r.id === id)
+  if (!reward && (!Object.hasOwn(goods, id) || owns(id))) throw Error('Этот товар уже куплен')
+  let amount = reward ? reward.price : goods[id][2] * 100
+  if (totals().balance < amount) throw Error('Недостаточно виртуальных средств')
+  post(reward ? 'reward' : 'purchase', -amount, reward ? reward.name : goods[id][1], id)
+}
+// One snapshot per transaction. Compare revision inside the IDB write lock.
+const Store = (() => {
+  let connection,
+    local = false,
+    busy = Promise.resolve(),
+    version = 0,
+    pending = 0
+  function leaving(e) {
+    if (pending) {
+      e.preventDefault()
+      e.returnValue = true
+    }
+  }
+  const name = 'mercer-2005-v1'
+  const result = (r) =>
+    new Promise((resolve, reject) => {
+      r.onsuccess = () => resolve(r.result)
+      r.onerror = () => reject(r.error)
+    })
+  async function read(key) {
+    if (local) return JSON.parse(localStorage.getItem(name + key) || 'null')
+    return result(connection.transaction('snapshots').objectStore('snapshots').get(key))
+  }
+  async function open() {
+    try {
+      const request = indexedDB.open(name, 1)
+      request.onupgradeneeded = () => request.result.createObjectStore('snapshots')
+      connection = await result(request)
+      connection.onversionchange = () => connection.close()
+    } catch {
+      local = true
+    }
+    let data = await read('active')
+    if (!data && !local) {
+      try {
+        data = JSON.parse(localStorage.getItem(name + 'active') || 'null')
+      } catch {}
+      if (data) data.revision = 0
+    }
+    if (data) {
+      if (data.version !== 1) throw Error('Нужна другая версия MERCER. Данные сохранены.')
+      db = data
+      version = data.revision
+      db.settings = { ...defaultSettings, ...db.settings }
+    }
+  }
+  function write(key, data) {
+    if (local) {
+      if (
+        key === 'active' &&
+        (JSON.parse(localStorage.getItem(name + key) || 'null')?.revision || 0) !== version
+      )
+        throw Error('Данные изменились в другой вкладке. Обновите страницу.')
+      localStorage.setItem(name + key, JSON.stringify(data))
+      return
+    }
+    return new Promise((resolve, reject) => {
+      const tx = connection.transaction('snapshots', 'readwrite'),
+        os = tx.objectStore('snapshots'),
+        req = os.get(key)
+      let conflict = false
+      req.onsuccess = () => {
+        if (key === 'active' && (req.result?.revision || 0) !== version) {
+          conflict = true
+          tx.abort()
+          return
+        }
+        os.put(data, key)
+      }
+      tx.oncomplete = resolve
+      tx.onabort = () =>
+        reject(
+          Error(
+            conflict
+              ? 'Данные изменились в другой вкладке. Обновите страницу.'
+              : 'Не удалось сохранить. Проверьте свободное место.',
+          ),
+        )
+    })
+  }
+  function save(action, key = 'active') {
+    if (!pending++) window.addEventListener('beforeunload', leaving)
+    const operation = busy.then(async () => {
+      let before = structuredClone(db)
+      try {
+        let result = action?.()
+        if (key === 'active') db.revision = version + 1
+        await write(key, db)
+        if (key === 'active') version = db.revision
+        return result
+      } catch (e) {
+        db = before
+        throw e
+      }
+    })
+    busy = operation
+      .catch(() => {})
+      .finally(() => {
+        if (!--pending) window.removeEventListener('beforeunload', leaving)
+      })
+    return operation
+  }
+  return {
+    open,
+    read,
+    save,
+    flush: () => busy,
+    get local() {
+      return local
+    },
+  }
+})()

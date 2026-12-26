@@ -1,0 +1,426 @@
+'use strict'
+// Validate references and replay account transitions in isolation before import.
+function validate(data) {
+  const check = (ok) => {
+    if (!ok) throw Error('Повреждённая или несовместимая копия MERCER')
+  }
+  const obj = (v) => v && typeof v === 'object' && !Array.isArray(v)
+  const arr = Array.isArray,
+    num = Number.isFinite,
+    int = Number.isSafeInteger
+  const cash = (v) => int(v) && v >= 0 && v <= 1e9
+  const str = (v) => typeof v === 'string',
+    bool = (v) => typeof v === 'boolean'
+  const validDay = (d) =>
+    str(d) && /^\d{4}-\d\d-\d\d$/.test(d) && day(date(d)) === d && d >= '1900' && d < '2200'
+  const category = (i) => int(i) && i >= 0 && i < 6
+  const days = (a) => arr(a) && a.every((n) => int(n) && n >= 0 && n < 7)
+  const has = (o, k) => str(k) && Object.hasOwn(o, k)
+  check(obj(data) && data.version === 1 && int(data.revision) && validDay(data.created))
+  for (let key of ['items', 'notes', 'diary', 'metrics', 'ledger', 'rewards', 'categories'])
+    check(arr(data[key]))
+  check(data.categories.length === 6 && data.categories.every(str) && obj(data.marks))
+  const settings = data.settings
+  check(
+    obj(settings) &&
+      Object.keys(defaultSettings).every((k) => typeof settings[k] === typeof defaultSettings[k]),
+  )
+  check(
+    has(phoneNames, settings.phone) &&
+      [0.5, 1, 2].includes(settings.difficulty) &&
+      ['min', 'low', 'medium', 'high', 'auto', 'flat'].includes(settings.quality) &&
+      ['auto', ...Object.keys(phoneNames)].includes(settings.profile),
+  )
+  check(
+    ['24', '12'].includes(settings.format) &&
+      ['short', 'numeric'].includes(settings.date) &&
+      [settings.mechanics, settings.volume, settings.signals].every((v) => int(v) && v >= 0 && v <= 100),
+  )
+  const seen = new Set(),
+    refs = new Map(),
+    items = new Map(),
+    purchases = new Set()
+  for (let list of [data.items, data.notes, data.diary, data.metrics, data.ledger, data.rewards])
+    for (let x of list) {
+      check(obj(x) && str(x.id) && /^[a-f0-9]{32}$/.test(x.id) && !seen.has(x.id))
+      seen.add(x.id)
+      if (list !== data.rewards) check(validDay(x.date))
+    }
+  for (let x of data.items) {
+    check(
+      str(x.name) &&
+        category(x.category) &&
+        bool(x.removed) &&
+        cash(x.price) &&
+        num(x.goal) &&
+        x.goal > 0 &&
+        has(repeats, x.repeat) &&
+        days(x.days),
+    )
+    check(!('skipped' in x) || (arr(x.skipped) && x.skipped.every(validDay)))
+    check(['habit', 'task'].includes(x.kind))
+    items.set(x.id, x)
+    if (x.kind === 'habit') {
+      check(
+        has(units, x.unit) &&
+          int(x.icon) &&
+          !!symbols[x.icon] &&
+          str(x.custom) &&
+          str(x.color) &&
+          /^#[\da-f]{6}$/i.test(x.color),
+      )
+      check(
+        arr(x.rules) &&
+          x.rules.length &&
+          x.rules.every((r) => obj(r) && validDay(r.from) && days(r.days) && bool(r.paused)),
+      )
+    } else
+      check(str(x.description) && str(x.time) && ['high', 'normal', 'low'].includes(x.priority) && x.goal === 1)
+  }
+  for (let x of [...data.notes, ...data.diary]) {
+    check(
+      str(x.title) &&
+        str(x.body) &&
+        bool(x.pin) &&
+        int(x.updated) &&
+        arr(x.list) &&
+        x.list.every((l) => obj(l) && bool(l.checked) && str(l.text)),
+    )
+    if (data.diary.includes(x))
+      check(x.type === 'diary' && moods.includes(x.mood) && [x.good, x.improve, x.tomorrow].every(str))
+    else check(['note', 'list'].includes(x.type))
+  }
+  for (let x of data.metrics) check(str(x.name) && num(x.value))
+  for (let x of data.rewards) check(str(x.name) && cash(x.price))
+  let level = 0,
+    balance = 0
+  for (let l of data.ledger) {
+    check(str(l.title) && str(l.time) && num(Date.parse(l.time)) && int(l.amount) && str(l.ref))
+    if (l.type === 'promotion') {
+      level++
+      check(level < ranks.length && l.ref === 'rank' + level && l.amount === level * 50000)
+    } else if (l.type === 'purchase') {
+      check(
+        has(goods, l.ref) &&
+          l.ref !== 'executive' &&
+          !purchases.has(l.ref) &&
+          l.amount === -goods[l.ref][2] * 100 &&
+          balance >= -l.amount,
+      )
+      purchases.add(l.ref)
+    } else if (l.type === 'reward') check(cash(-l.amount) && balance >= -l.amount)
+    else {
+      const id = l.ref.slice(0, 32)
+      check(items.has(id) && l.ref === id + '_' + l.date)
+      if (l.type === 'undo') {
+        check(refs.get(l.ref) === -l.amount)
+        refs.delete(l.ref)
+      } else {
+        check(items.get(id).kind === l.type && cash(l.amount) && !refs.has(l.ref))
+        refs.set(l.ref, l.amount)
+      }
+    }
+    balance += l.amount
+    check(int(balance))
+  }
+  for (const [key, m] of Object.entries(data.marks)) {
+    check(
+      obj(m) &&
+        validDay(m.date) &&
+        items.has(m.id) &&
+        m.id + '_' + m.date === key &&
+        str(m.name) &&
+        category(m.category) &&
+        bool(m.done) &&
+        num(m.value) &&
+        m.value > 0 &&
+        cash(m.amount),
+    )
+    if (m.done) {
+      check(refs.get(key) === m.amount)
+      refs.delete(key)
+    } else check(m.amount === 0)
+  }
+  check(!refs.size && owns(settings.phone, data))
+  for (let k of Object.keys(goods)) if (!phoneNames[k] && settings[k]) check(purchases.has(k))
+  return data
+}
+const encoder = new TextEncoder(),
+  decoder = new TextDecoder()
+function as64(bytes) {
+  let s = ''
+  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return btoa(s)
+}
+const from64 = (s) => Uint8Array.from(atob(s), (v) => v.charCodeAt(0))
+async function cryptKey(password, salt) {
+  if (!crypto.subtle) throw Error('Шифрование доступно в защищённом контексте.')
+  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveKey'])
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' },
+    key,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  )
+}
+async function pack(password) {
+  if (!password) return JSON.stringify(db)
+  let salt = crypto.getRandomValues(new Uint8Array(16)),
+    iv = crypto.getRandomValues(new Uint8Array(12))
+  let key = await cryptKey(password, salt)
+  let bytes = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoder.encode(JSON.stringify(db)))
+  return JSON.stringify({
+    format: 'MERCER-AES-1',
+    salt: as64(salt),
+    iv: as64(iv),
+    payload: as64(new Uint8Array(bytes)),
+  })
+}
+async function unpack(input, password) {
+  try {
+    let obj = JSON.parse(input)
+    if (obj.format === 'MERCER-AES-1') {
+      let key = await cryptKey(password, from64(obj.salt))
+      let bytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: from64(obj.iv) }, key, from64(obj.payload))
+      obj = JSON.parse(decoder.decode(bytes))
+    }
+    return validate(obj)
+  } catch {
+    throw Error('Неверный пароль, версия или повреждённая копия. Данные не изменены.')
+  }
+}
+async function zip(data, decode = false) {
+  if (!window.CompressionStream) throw Error('В этом браузере используйте файл JSON.')
+  const stream = new Blob([data])
+    .stream()
+    .pipeThrough(decode ? new DecompressionStream('gzip') : new CompressionStream('gzip'))
+  const reader = stream.getReader(),
+    chunks = []
+  let size = 0
+  while (true) {
+    let { value, done } = await reader.read()
+    if (done) break
+    if ((size += value.byteLength) > 33554432) {
+      await reader.cancel()
+      throw Error('Используйте экспорт в файл.')
+    }
+    chunks.push(value)
+  }
+  return new Uint8Array(await new Blob(chunks).arrayBuffer())
+}
+async function copyString(str) {
+  try {
+    await navigator.clipboard.writeText(str)
+    toast('Скопировано')
+  } catch {
+    let t = document.createElement('textarea')
+    t.value = str
+    page.prepend(t)
+    t.focus()
+    t.select()
+    toast('Выделенный текст можно скопировать вручную')
+  }
+}
+function fileExport(str) {
+  let link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([str], { type: 'application/json' }))
+  link.download = 'MERCER_BACKUP_' + today() + '.json'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+}
+function previewSave(data) {
+  const v = totals(data)
+  go('restore', {
+    data,
+    summary: `<div class="pad"><h3>Проверка копии</h3>${split('Задачи', data.items.filter((x) => x.kind === 'task' && !x.removed).length)}${split('Привычки', data.items.filter((x) => x.kind === 'habit' && !x.removed).length)}${split('Заметки и дневник', data.notes.length + data.diary.length)}${split('Баланс', money(v.balance))}${split('Должность', ranks[v.level][1])}<p>Восстановление полностью заменит текущие записи. Перед заменой сохраните их в отдельный файл.</p>${act('Скачать текущие данные', 'export')}${act('Заменить данные', 'replace', 'btn danger')}</div>`,
+  })
+}
+function storageView() {
+  layout(
+    'MERCER Backup',
+    `<div class="pad"><small>Записи хранятся на этом устройстве. Очистка данных сайта может удалить прогресс. Скачивайте копии регулярно.</small>${input('Пароль для файла и кода (необязательно)', 'password', '', 'password', 'autocomplete="off"')}<small>Без пароля данные не зашифрованы. Восстановить забытый пароль невозможно.</small>${act('Скачать копию JSON', 'export', 'btn primary')}${act('Импорт из файла', 'import')}<details><summary>Код переноса</summary>${area('Для больших архивов выберите файл.', 'code')}<div class="flex">${act('Копировать код', 'code')}${act('Прочитать', 'decode')}</div></details>${act('Создать локальную копию', 'snap')}${act('Восстановить локальную копию', 'local')}<small>Одна дополнительная копия в этом браузере, без пароля. Следующая запись заменит предыдущую.</small>${act('Полный сброс', 'reset', 'btn danger')}</div>`,
+    'Экспорт',
+    'export',
+  )
+}
+function settingsView(h) {
+  const s = db.settings
+  if (h.id === 'settings') {
+    layout(
+      'Настройки',
+      `<div class="pad">${Object.entries({
+        profile: 'Профиль и карьера',
+        phone: 'Телефон и графика',
+        audio: 'Звук и вибрация',
+        data: 'Данные и резервные копии',
+        shop: 'MERCER Boutique',
+      })
+        .map(([id, v]) => act(v + '  ›', 'go:' + id))
+        .join(
+          '',
+        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 1.0 · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
+      'Профиль',
+      'go:profile',
+    )
+    return
+  }
+  if (h.id === 'data') return storageView()
+  if (h.id === 'restore') return layout('Импорт', h.summary, 'Отмена', 'back')
+  let out = '',
+    name = ''
+  if (h.id === 'profile') {
+    name = 'Профиль'
+    out =
+      input('Имя', 'first', s.first, 'text', 'maxlength="32"') +
+      input('Фамилия', 'last', s.last, 'text', 'maxlength="32"') +
+      select('Время', 'format', { 12: '12 часов', 24: '24 часа' }, s.format) +
+      select('Дата', 'date', { short: 'День недели и месяц', numeric: 'ДД.ММ.ГГГГ' }, s.date) +
+      select(
+        'Условия повышения',
+        'difficulty',
+        { 0.5: 'Легче · ×0,5', 1: 'Обычные', 2: 'Сложнее · ×2' },
+        s.difficulty,
+      )
+  } else if (h.id === 'phone') {
+    name = 'Телефон'
+    out =
+      select(
+        'Модель',
+        'phone',
+        Object.fromEntries(Object.entries(phoneNames).filter(([k]) => owns(k))),
+        s.phone,
+      ) +
+      select(
+        'Качество графики',
+        'quality',
+        {
+          auto: 'Автоматическое',
+          high: 'Высокое',
+          medium: 'Сбалансированное',
+          low: 'Экономичное',
+          min: 'Минимальное',
+          flat: '2D без WebGL',
+        },
+        s.quality,
+      )
+    for (let [k, v] of Object.entries({
+      intro: 'Заставка',
+      auto: 'Приближать экран',
+      reduce: 'Сократить анимации',
+    }))
+      out += check(v, k, s[k])
+    for (let k of ['wall', 'theme', 'light', 'gold', 'card', 'tone'])
+      if (owns(k)) out += check(goods[k][1], k, s[k])
+    out += act('Оформление в магазине', 'go:shop')
+  } else if (h.id === 'audio') {
+    name = 'Звук'
+    out =
+      check('Без звука', 'mute', s.mute) +
+      select('Звуковой профиль', 'profile', { auto: 'Модель телефона', ...phoneNames }, s.profile)
+    for (let [k, v] of Object.entries({ volume: 'Общая громкость', mechanics: 'Механика', signals: 'Сигналы' }))
+      out += input(v, k, s[k], 'range', 'min="0" max="100"')
+    if (navigator.vibrate) out += check('Вибрация', 'vibration', s.vibration)
+    out += act('Прослушать', 'listen')
+  }
+  layout(name, '<form>' + out + '<button class="btn primary">Сохранить</button></form>', 'Сохранить', 'submit')
+}
+const pass = () => page.querySelector('[name=password]')?.value || ''
+$('#import').onchange = (e) => {
+  const f = e.target.files[0]
+  e.target.value = ''
+  if (f) run(async () => previewSave(await unpack(await f.text(), pass())))
+}
+async function settingsAction(a) {
+  switch (a) {
+    case 'listen': {
+      let old = db.settings
+      db.settings = valuesFrom(page.querySelector('form'))
+      try {
+        Sound.play('press')
+        Sound.play('boot')
+      } finally {
+        db.settings = old
+      }
+      break
+    }
+    case 'export':
+      fileExport(await pack(pass()))
+      break
+    case 'import':
+      $('#import').click()
+      break
+    case 'code': {
+      const code = 'M1.' + as64(await zip(await pack(pass())))
+      page.querySelector('[name=code]').value = code
+      await copyString(code)
+      break
+    }
+    case 'decode': {
+      try {
+        const code = page.querySelector('[name=code]').value.trim()
+        if (!code.startsWith('M1.')) throw Error()
+        previewSave(await unpack(decoder.decode(await zip(from64(code.slice(3)), true)), pass()))
+      } catch {
+        throw Error('Проверьте код и пароль. Данные не изменены.')
+      }
+      break
+    }
+    case 'snap':
+      await Store.save(null, 'backup')
+      toast('Копия сохранена в этом браузере')
+      break
+    case 'local': {
+      let data = await Store.read('backup')
+      if (!data) throw Error('Локальная копия ещё не создана')
+      previewSave(validate(data))
+      break
+    }
+    case 'replace':
+      if (confirm('Заменить текущие данные проверенной копией?')) {
+        const snapshot = validate(here().data)
+        await Store.save(() => {
+          db = snapshot
+        })
+        home()
+        rephone()
+        toast('Прогресс восстановлен')
+      }
+      break
+    case 'reset':
+      if (
+        confirm('Удалить все данные MERCER на этом устройстве?') &&
+        confirm('Локальная копия тоже будет удалена. Продолжить?')
+      ) {
+        await Store.save(() => {
+          db = empty()
+        })
+        await Store.save(null, 'backup')
+        home()
+        rephone()
+      }
+      break
+  }
+}
+function valuesFrom(form) {
+  let values = { ...db.settings }
+  for (let el of form.elements) {
+    if (!el.name) continue
+    values[el.name] =
+      el.type === 'checkbox' ? el.checked : typeof values[el.name] === 'number' ? Number(el.value) : el.value
+  }
+  return values
+}
+async function settingsSubmit(form) {
+  let settings = valuesFrom(form)
+  const msg = await Store.save(() => {
+    Object.assign(db.settings, settings)
+    return promote()
+  })
+  if (here().id === 'phone') rephone()
+  Sound.play(msg ? 'promotion' : 'save')
+  back()
+  toast(msg || 'Настройки сохранены')
+}

@@ -1,0 +1,614 @@
+'use strict'
+const Phone = (() => {
+  const stage = document.querySelector('#stage'),
+    fallback = document.querySelector('#cover'),
+    canvas = document.querySelector('#scene'),
+    shadow = document.querySelector('#shadow'),
+    work = document.querySelector('#work'),
+    preview = document.querySelector('#preview')
+  let renderer,
+    scene,
+    cam,
+    rig,
+    pivot,
+    model,
+    display,
+    body,
+    cover,
+    settings = {},
+    api,
+    info,
+    ready = false,
+    flat = false,
+    view = 'closed',
+    turn = 0,
+    tip = 0,
+    tilt = 0,
+    current = 0,
+    focus = 0,
+    frame = 0,
+    anim,
+    drag,
+    code,
+    testing = false,
+    serial = 0
+  const ease = (t) => t * t * (3 - 2 * t),
+    clamp = (t) => Math.max(0, Math.min(t, 1))
+  const sound = (...args) => api.sound?.(...args)
+  const reduced = () => settings.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches
+  function state(v) {
+    view = v
+    stage.dataset.view = v
+  }
+  function queue() {
+    if (!frame)
+      frame = requestAnimationFrame((t) => {
+        frame = 0
+        draw(t)
+      })
+  }
+  function setup() {
+    if (renderer) return
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' })
+    renderer.setClearColor(0, 0)
+    scene = new THREE.Scene()
+    scene.environment = Art.environment()
+    cam = new THREE.PerspectiveCamera(24, 1, 0.3, 150)
+    scene.add(new THREE.HemisphereLight(0xf1f7ff, 0xd2d5d8, 0.69))
+    for (const [x, y, z, n] of [
+      [-6, 9, 6, 1.57],
+      [7, -2, 2, 0.71],
+      [1, 4, -4, 1.3],
+    ]) {
+      let l = new THREE.DirectionalLight(0xffffff, n)
+      l.position.set(x, y, z)
+      scene.add(l)
+    }
+    rig = new THREE.Group()
+    scene.add(rig)
+  }
+  function label(o, c, w, h, depth, flip = false) {
+    const m = new THREE.MeshBasicMaterial({ map: Art.texture(c), transparent: true, depthWrite: false })
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m)
+    plane.position.z = depth
+    if (flip) plane.rotation.x = Math.PI
+    o.add(plane)
+    return plane
+  }
+  function replace(o, c) {
+    if (!o) return
+    let m = o.material
+    m.map?.dispose()
+    m.map = Art.texture(c)
+    m.needsUpdate = true
+  }
+  function interior(boot = false) {
+    return Art.canvas(480, 716, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, 0, h)
+      g.addColorStop(0, '#315874')
+      g.addColorStop(1, '#060f1b')
+      c.fillStyle = g
+      c.fillRect(0, 0, w, h)
+      if (boot) {
+        Art.words(c, 'MERCER', 240, 346, 66, 'white', 'Georgia', 8)
+        Art.words(c, 'OS   1.0', 240, 425, 25, '#acd5e7', 'Arial', 8)
+        return
+      }
+      Art.words(c, 'MERCER     ·     ' + info.time, 240, 52, 30, '#c4efff', 'Arial', 3)
+      const titles = [
+        'Задачи',
+        'Привычки',
+        'Календарь',
+        'Заметки',
+        'Статистика',
+        'Дневник',
+        'Банк',
+        'Карьера',
+        'Настройки',
+      ]
+      titles.forEach((v, i) => {
+        let x = 82 + (i % 3) * 158,
+          y = 155 + Math.floor(i / 3) * 176
+        if (i === (api.selected?.() || 0)) {
+          c.fillStyle = '#90c6dc40'
+          c.fillRect(x - 73, y - 61, 146, 148)
+        }
+        if (api.icons?.[i]?.naturalWidth) c.drawImage(api.icons[i], x - 44, y - 43, 88, 88)
+        else Art.words(c, String(i + 1), x, y, 65)
+        Art.words(c, v, x, y + 64, 24)
+      })
+      Art.words(c, testing ? 'ПРОСМОТР' : 'Нажмите для работы', 240, 662, 26)
+    })
+  }
+  function standby(c) {
+    return Art.canvas(480, 716, (ctx, w, h) => {
+      ctx.fillStyle = code === 'onyx' ? '#17090a' : '#0c1114'
+      ctx.fillRect(0, 0, w, h)
+      Art.words(ctx, 'MERCER', 240, 102, 58, code === 'onyx' ? '#e29590' : '#dbc692', 'Georgia', 8)
+      ctx.drawImage(c, 12, 168, 456, 359)
+      Art.words(ctx, phoneNames[code].toUpperCase(), 240, 600, 27, '#e6e0ce', 'Arial', 5)
+    })
+  }
+  function paint() {
+    info = api.status()
+    let c = Art.cover(info)
+    document.querySelector('#standby').replaceChildren(c)
+    replace(cover, c)
+    if (cover) cover.material.map.flipY = false
+    if (display)
+      replace(display, (code === 'prestige' || code === 'onyx') && view === 'closed' ? standby(c) : interior())
+    if (view !== 'focus') queue()
+  }
+  let backlight = []
+  function prepare() {
+    backlight = []
+    pivot = model.getObjectByName('HingePivot')
+    body = model.getObjectByName('Body')
+    const brush = Art.grain()
+    const hide =
+      code === 'prestige'
+        ? Art.texture(
+            Art.canvas(384, 768, (c, w, h) => {
+              c.fillStyle = '#aaaaaa'
+              c.fillRect(0, 0, w, h)
+              for (let i = 0; i < 54000; i++) {
+                c.fillStyle = Math.random() < 0.5 ? '#eeeeee' : '#444444'
+                c.fillRect(Math.random() * w, Math.random() * h, 2, 2)
+              }
+            }),
+          )
+        : null
+    const glow = settings.light ? '#a3ffef' : { onyx: '#ff8681', prestige: '#ffe5ad' }[code] || '#ecfaff'
+    model.traverse((o) => {
+      if (!o.isMesh) return
+      const m = o.material
+      if (m.name === 'Leather') {
+        m.map = hide
+        m.bumpMap = hide
+        m.bumpScale = 0.013
+      }
+      if (m.name === 'Satin') {
+        m.map = brush
+        m.color.set(
+          settings.gold ? '#ffd58a' : code === 'onyx' ? '#45464b' : code === 'prestige' ? '#514e49' : '#ffffff',
+        )
+        m.metalness = 0.68
+        m.roughness = code === 'platinum' ? 0.195 : 0.325
+      }
+      if (m.name === 'Chrome' && (settings.gold || code === 'prestige')) m.color.set('#ebcc8e')
+    })
+    const find = (name) => model.getObjectByName(name)
+    if (find('Signature')) {
+      find('Signature').visible = false
+      const badge = label(pivot, Art.canvas(800, 400, Art.badge), 3.81, 1.855, 1.089)
+      badge.position.y = -7.673
+    }
+    cover = find('CoverLCD')
+    if (cover) cover.material = new THREE.MeshBasicMaterial()
+    if (code === 'platinum') {
+      const p = label(
+        pivot,
+        Art.canvas(790, 270, (c) => {
+          Art.words(c, 'MERCER', 395, 85, 101, '#f6fcff', 'Georgia', 22)
+          Art.words(c, 'PLATINUM  X', 395, 208, 39, '#dfefff', 'Arial', 10)
+        }),
+        3.32,
+        1.2,
+        0.78,
+      )
+      p.position.y = -6.998
+    }
+    const screen = find('Screen')
+    display = label(screen, interior(), 4.31, 6.46, -0.032, true)
+    label(
+      find('InteriorMark'),
+      Art.canvas(600, 135, (c) => Art.words(c, 'MERCER', 300, 70, 77, '#e1e4ea', 'Georgia', 18)),
+      2.4,
+      0.51,
+      -0.019,
+      true,
+    )
+    const sn = find('Serial')
+    if (sn)
+      label(
+        sn,
+        Art.canvas(640, 210, (c) => {
+          Art.words(c, 'MERCER', 320, 78, 60, '#c7cacd', 'Georgia', 12)
+          Art.words(c, code.toUpperCase() + ' / 2005', 320, 159, 28, '#c7cacd', 'Arial', 6)
+        }),
+        3,
+        1.04,
+        -0.013,
+        true,
+      )
+    for (const k of [...'1234567890*#', 'menu', 'call', 'back', 'end']) {
+      const o = find('Key_' + k)
+      if (o)
+        backlight.push(
+          label(
+            o,
+            Art.canvas(300, 180, (c) => Art.printKey(c, k, glow)),
+            k.length > 1 ? 0.91 : 1.14,
+            0.86,
+            0.112,
+          ),
+        )
+    }
+    const ok = find('Nav5')
+    label(
+      ok,
+      Art.canvas(270, 180, (c) => Art.words(c, 'OK', 135, 96, 97, glow, 'Arial', 4)),
+      0.74,
+      0.48,
+      0.054,
+    )
+    if (code === 'onyx' || code === 'prestige') pivot.rotation.x = -Math.PI
+    paint()
+  }
+  function clear() {
+    if (!model) return
+    rig.remove(model)
+    const materials = new Set()
+    model.traverse((o) => {
+      o.geometry?.dispose()
+      if (o.material) materials.add(o.material)
+    })
+    for (const m of materials) {
+      m.map?.dispose()
+      m.dispose()
+    }
+    model = display = cover = null
+  }
+  async function read(id) {
+    const path = './models/' + id
+    if (location.protocol !== 'file:') return (await fetch(path + '.glb')).arrayBuffer()
+    let raw = await new Promise((resolve, reject) => {
+      Phone.local = resolve
+      let script = document.createElement('script')
+      script.src = path + '.local.js'
+      script.onerror = reject
+      script.onload = () => script.remove()
+      document.head.append(script)
+    })
+    return new Response(
+      new Blob([Uint8Array.from(atob(raw), (v) => v.charCodeAt(0))])
+        .stream()
+        .pipeThrough(new DecompressionStream('gzip')),
+    ).arrayBuffer()
+  }
+  function resize() {
+    if (!renderer || flat) return
+    cam.aspect = innerWidth / innerHeight
+    cam.updateProjectionMatrix()
+    const cap =
+      { high: 2.5, medium: 1.6, low: 1, min: 0.8 }[settings.quality] ||
+      Math.min(2, Math.max(1, Math.sqrt(2400000 / (innerWidth * innerHeight))))
+    renderer.setPixelRatio(Math.min(Math.max(1, devicePixelRatio), cap))
+    renderer.setSize(innerWidth, innerHeight, false)
+    queue()
+  }
+  function fallbackMode(err) {
+    console.warn('MERCER 2D', err)
+    if (testing) {
+      testing = false
+      preview.hidden = true
+      api.exit()
+      toast('Не удалось загрузить модель. Проверьте доступность WebGL и файла модели.')
+      return
+    }
+    flat = true
+    ready = true
+    canvas.hidden = shadow.hidden = true
+    fallback.hidden = false
+    paint()
+  }
+  async function load(id, opts, show = true) {
+    let token = ++serial
+    anim = null
+    current = focus = turn = tip = tilt = 0
+    settings = opts
+    code = id
+    ready = false
+    flat = false
+    if (show) {
+      state('closed')
+      work.hidden = true
+      stage.hidden = false
+    }
+    paint()
+    try {
+      if (opts.quality === 'flat') throw Error('2D')
+      setup()
+      const src = await read(id)
+      const file = await new THREE.GLTFLoader().parseAsync(src, '')
+      if (serial !== token) return
+      clear()
+      model = file.scene
+      rig.add(model)
+      prepare()
+      resize()
+      canvas.hidden = shadow.hidden = false
+      fallback.hidden = true
+      ready = true
+      queue()
+    } catch (err) {
+      if (token === serial) fallbackMode(err)
+    }
+  }
+  function pose(t) {
+    const slider = code === 'onyx',
+      bar = code === 'prestige',
+      fold = !slider && !bar
+    let a = current,
+      b = focus
+    if (fold) pivot.rotation.x = -(Math.PI - 0.265) * a
+    if (slider) pivot.position.y = -9.34 * (1 - a)
+    const zoom = Math.min((innerWidth * 0.948) / 4.38, (innerHeight - 28) / 6.55, 466 / 4.38)
+    const tall = bar ? 19.4 : 10.65 + 9.1 * a
+    const narrow = bar ? 7.21 : 6.18 + 0.8 * a
+    const scale = Math.min(((innerHeight - (testing ? 85 : 0)) * 0.936) / tall, innerWidth / narrow)
+    const unit = (1 - b) * scale + b * zoom
+    let center = bar ? 0 : (slider ? -4.75 : -4.51) * (1 - a)
+    model.position.set(0, -center * (1 - b) - 4.93 * b, 0)
+    rig.rotation.order = 'YXZ'
+    rig.rotation.set(
+      (0.117 * (1 - a) - (fold ? 0.135 : 0) * a + tip) * (1 - b) - (fold ? 0.265 : 0) * b,
+      (-0.263 * (1 - a) + turn + tilt) * (1 - b),
+      (bar ? -0.044 : -0.078) * (1 - a) * (1 - b),
+      'YXZ',
+    )
+    rig.position.y = testing ? 34 / unit : 0
+    cam.position.z = innerHeight / (2 * Math.tan((cam.fov * Math.PI) / 360) * unit) + 0.85 + 0.68 * a
+    cam.position.x = cam.position.y = 0
+    shadow.style.cssText =
+      'width:' +
+      scale * 5.19 +
+      'px;height:' +
+      scale * (tall - 0.55) +
+      'px;transform:translate(-45%,-47%) rotate(' +
+      4.3 * (1 - a) +
+      'deg);opacity:' +
+      (1 - b) * (0.94 - 0.4 * a)
+    renderer.render(scene, cam)
+  }
+  function draw(t) {
+    if (!ready || view === 'focus') return
+    if (anim) {
+      let u = clamp((t - anim.start) / anim.length)
+      const seg = (v, x, y) => ease(clamp((v - x) / (y - x)))
+      if (anim.type === 'open') {
+        current = seg(u, 0, anim.auto ? 0.6 : 1)
+        focus = anim.auto ? seg(u, 0.69, 1) : 0
+        if (current > 0.94 && !anim.lit) {
+          anim.lit = true
+          sound('lock')
+          sound('light')
+          if (!flat) replace(display, interior(settings.intro && anim.auto))
+        }
+        if (u > (anim.auto ? 0.83 : 0.99) && !anim.menu) {
+          anim.menu = true
+          if (!flat) replace(display, interior())
+          if (settings.intro) sound('boot')
+        }
+      } else if (anim.type === 'close') {
+        focus = anim.from * (1 - seg(u, 0, 0.36))
+        current = 1 - seg(u, anim.from ? 0.33 : 0, 1)
+      } else focus = anim.type === 'zoom' ? ease(u) : 1 - ease(u)
+      if (u >= 1) {
+        let type = anim.type
+        anim = null
+        state(focus === 1 ? 'focus' : current === 1 ? 'open' : 'closed')
+        if (view === 'focus') {
+          stage.hidden = true
+          work.hidden = false
+          work.classList.add('reveal')
+          api.show()
+          return
+        }
+        if (view === 'closed') {
+          sound('lock')
+          paint()
+        }
+        if (testing) preview.querySelector('[data-act=flip]').textContent = current ? 'Закрыть' : 'Открыть'
+        if (view === 'open' && !testing && type === 'open' && flat) transition('zoom')
+      }
+      queue()
+    }
+    if (!flat && display) {
+      display.visible = code === 'prestige' || code === 'onyx' || current > 0.78
+      for (let key of backlight) key.material.opacity = 0.42 + 0.58 * clamp((current - 0.61) * 3.45)
+      pose(t)
+    }
+  }
+  function transition(type, skip = false) {
+    if (!ready || anim) return
+    stage.hidden = false
+    work.hidden = true
+    work.classList.remove('reveal')
+    const auto = !testing && (settings.auto || flat)
+    if (type === 'close' || type === 'out') {
+      focus = view === 'focus' ? 1 : 0
+      current = 1
+      turn = tip = tilt = 0
+      paint()
+    }
+    state(type === 'open' || type === 'zoom' ? 'opening' : 'closing')
+    anim = {
+      type,
+      from: focus,
+      auto,
+      start: performance.now(),
+      length:
+        skip || reduced() || flat ? 1 : type === 'open' ? (auto ? 1550 : 890) : type === 'close' ? 1000 : 390,
+    }
+    if (type === 'open' || type === 'close')
+      sound(code === 'onyx' ? 'slide' : code === 'prestige' ? 'light' : type)
+    if (type === 'open' && code === 'prestige' && !flat) replace(display, interior(settings.intro))
+    queue()
+  }
+  function hardware(key) {
+    if (key === 'end' || key === '#') transition('close')
+    else if (key === 'volumeUp' || key === 'volumeDown') api.volume(key === 'volumeUp' ? 10 : -10)
+    else if (key === 'back' || key === 'wake' || key === 'Lock') transition('close')
+    else if (key === 'left' || key === 'right' || key === 'up' || key === 'down') {
+      api.select({ left: -1, right: 1, up: -3, down: 3 }[key])
+      replace(display, interior())
+      queue()
+    } else {
+      api.choose(key)
+      transition('zoom')
+    }
+  }
+  function activate(e) {
+    if (!ready || anim || view === 'focus') return
+    if (testing) {
+      transition(current ? 'close' : 'open')
+      return
+    }
+    if (view === 'closed') {
+      if (e && !flat && model) {
+        const ray = new THREE.Raycaster()
+        ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 }, cam)
+        let name = ray.intersectObject(model)[0]?.object.name
+        if (name === 'volumeUp' || name === 'volumeDown') {
+          hardware(name)
+          return
+        }
+      }
+      transition('open')
+      return
+    }
+    if (flat || !e || !model) {
+      transition('zoom')
+      return
+    }
+    const ray = new THREE.Raycaster()
+    ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 }, cam)
+    let hit = ray.intersectObject(model)[0]
+    if (!hit) return
+    let o = hit.object.name ? hit.object : hit.object.parent,
+      s = o.name
+    if (s.startsWith('Key_')) {
+      const z = o.position.z
+      o.position.z -= 0.055
+      queue()
+      sound('press')
+      setTimeout(() => {
+        o.position.z = z
+        queue()
+        sound('release')
+        hardware(s.slice(4))
+      }, 76)
+    } else if (s.startsWith('Nav') || s.startsWith('Pip')) {
+      let p = body.worldToLocal(hit.point)
+      let y = p.y + 2.454,
+        x = p.x
+      hardware(
+        Math.hypot(x, y) < 0.65
+          ? 'ok'
+          : Math.abs(x) > Math.abs(y)
+            ? x > 0
+              ? 'right'
+              : 'left'
+            : y > 0
+              ? 'up'
+              : 'down',
+      )
+    } else if (['volumeUp', 'volumeDown', 'wake'].includes(s)) hardware(s)
+    else transition('zoom')
+  }
+  stage.onpointerdown = (e) => {
+    drag = { x: e.clientX, y: e.clientY, r: turn, t: tip }
+    stage.setPointerCapture(e.pointerId)
+    api.unlock?.()
+  }
+  stage.onpointermove = (e) => {
+    if (anim || flat || view === 'focus') return
+    if (testing && drag) {
+      turn = drag.r + (e.clientX - drag.x) * 0.015
+      tip = drag.t + (e.clientY - drag.y) * 0.009
+      queue()
+    } else if (!testing && !reduced() && view === 'closed' && e.pointerType === 'mouse') {
+      tilt = 0.085 * (e.clientX / innerWidth - 0.5)
+      tip = 0.067 * (e.clientY / innerHeight - 0.5)
+      queue()
+    }
+  }
+  stage.onpointerup = (e) => {
+    if (anim && anim.type === 'open' && performance.now() - anim.start > 330) {
+      anim.length = 1
+      drag = null
+      return
+    }
+    if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10) activate(e)
+    drag = null
+  }
+  stage.onpointercancel = () => (drag = null)
+  stage.onclick = (e) => {
+    if (!e.detail) activate()
+  }
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault()
+    fallbackMode('context lost')
+  })
+  canvas.addEventListener('webglcontextrestored', () => load(code, settings, view !== 'focus'))
+  window.addEventListener('resize', resize)
+  preview.onclick = (e) => {
+    let a = e.target.dataset.act
+    if (a === 'turn') {
+      turn += Math.PI / 2
+      queue()
+    }
+    if (a === 'flip') activate()
+    if (a === 'exit') {
+      testing = false
+      preview.hidden = true
+      api.exit()
+    }
+  }
+  function test(id, opts) {
+    if (flat && settings.quality === 'flat') return toast('Для осмотра включите 3D в настройках телефона.')
+    document.querySelector('#toast').textContent = ''
+    testing = true
+    preview.hidden = false
+    preview.querySelector('[data-act=flip]').textContent = 'Открыть'
+    load(id, opts)
+  }
+  function key(k) {
+    if (anim) {
+      if (k === 'Enter' || k === 'Escape' || k === ' ') anim.length = 1
+      return
+    }
+    if (testing && k === 'Escape') preview.querySelector('[data-act=exit]').click()
+    else if (k === 'Escape' && view === 'open') transition('close')
+    else if (view === 'open' && !testing && /^([1-9]|Arrow.+)$/.test(k))
+      hardware(k.replace('Arrow', '').toLowerCase())
+    else if (k === 'Enter' || k === ' ') activate()
+  }
+  return {
+    init(o) {
+      api = o
+      return load(o.settings.phone, o.settings)
+    },
+    test,
+    load,
+    transition,
+    paint,
+    key,
+    get view() {
+      return view
+    },
+    get testing() {
+      return testing
+    },
+    get flat() {
+      return flat
+    },
+    resume() {
+      state('focus')
+      work.hidden = false
+      stage.hidden = true
+      api.show()
+    },
+  }
+})()

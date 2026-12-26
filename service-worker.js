@@ -1,0 +1,60 @@
+'use strict'
+const prefix = 'mercer-' + self.registration.scope + '-'
+const cacheName = prefix + '1.0.1'
+const core = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './vendor/three.js',
+  './css/main.css',
+  './css/os.css',
+  ...['model', 'art', 'phone', 'sound', 'organizer', 'finance', 'backup', 'main'].map(
+    (k) => './js/' + k + '.js',
+  ),
+  ...['192.png', '512.png', 'mercer.svg', ...Array.from({ length: 9 }, (_, i) => i + '.svg')].map(
+    (k) => './assets/icons/' + k,
+  ),
+  './assets/textures/grain.png',
+  './assets/textures/sky.svg',
+  './assets/sounds/music-1.2s-8e1c667e2558.wav',
+  './models/executive.glb',
+]
+self.addEventListener('install', (e) =>
+  e.waitUntil(
+    caches.open(cacheName).then((cache) => cache.addAll(core.map((p) => new Request(p, { cache: 'reload' })))),
+  ),
+)
+self.addEventListener('activate', (e) =>
+  e.waitUntil(
+    (async () => {
+      for (const k of await caches.keys())
+        if (k.startsWith(prefix) && k !== cacheName) {
+          const old = await caches.open(k),
+            cache = await caches.open(cacheName)
+          for (const req of await old.keys())
+            if (req.url.endsWith('.glb') && !(await cache.match(req)))
+              await cache.put(req, await old.match(req))
+          await caches.delete(k)
+        }
+      await self.clients.claim()
+    })(),
+  ),
+)
+self.addEventListener('fetch', (e) => {
+  const req = e.request
+  if (req.method !== 'GET' || !req.url.startsWith(self.registration.scope)) return
+  e.respondWith(
+    (async () => {
+      const cache = await caches.open(cacheName)
+      try {
+        let r = await fetch(req, { cache: 'no-cache' })
+        if (r.ok && r.status === 200) await cache.put(req, r.clone()).catch(() => {})
+        return r
+      } catch {
+        return (
+          (await cache.match(req)) || (req.mode === 'navigate' && (await cache.match('./'))) || Response.error()
+        )
+      }
+    })(),
+  )
+})

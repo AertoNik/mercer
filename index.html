@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101114" />
+    <title>MERCER · Personal Executive System</title>
+    <link rel="icon" href="./assets/icons/mercer.svg" />
+    <link rel="apple-touch-icon" href="./assets/icons/192.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./css/main.css" />
+    <link rel="stylesheet" href="./css/os.css" />
+  </head>
+  <body>
+    <div id="stage" role="button" tabindex="0" aria-label="Открыть MERCER">
+      <div id="shadow"></div>
+      <canvas id="scene"></canvas>
+      <div id="cover">
+        <div class="speaker"></div>
+        <div id="standby"></div>
+        <b>MERCER</b><small>EXECUTIVE · V1</small>
+      </div>
+    </div>
+    <main id="work" hidden>
+      <div id="os">
+        <header></header>
+        <div id="title"></div>
+        <section id="page" tabindex="-1"></section>
+        <footer></footer>
+      </div>
+    </main>
+    <output id="toast" role="status"></output>
+    <nav id="preview" hidden>
+      <button data-act="turn">Повернуть</button><button data-act="flip">Открыть</button
+      ><button data-act="exit">В магазин</button>
+    </nav>
+    <input type="file" id="import" accept="application/json,.json" hidden />
+    <script src="./vendor/three.js"></script>
+    <script src="./js/model.js"></script>
+    <script src="./js/art.js"></script>
+    <script src="./js/phone.js"></script>
+    <script src="./js/sound.js"></script>
+    <script src="./js/organizer.js"></script>
+    <script src="./js/finance.js"></script>
+    <script src="./js/backup.js"></script>
+    <script>
+      if (location.protocol === 'file:') document.write('<script src="./assets/icons/local.js"><\/script>')
+    </script>
+    <script src="./js/main.js"></script>
+  </body>
+</html>
