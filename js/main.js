@@ -247,11 +247,7 @@ page.onsubmit = (e) => {
 }
 page.oninput = (e) => {
   const h = here()
-  if (
-    h.id === 'edit' &&
-    h.kind === 'habit' &&
-    ['icon', 'color', 'name', 'unit', 'custom'].includes(e.target.name)
-  )
+  if (h.id === 'edit' && ['icon', 'color', 'name', 'unit', 'custom'].includes(e.target.name))
     HabitIcons.preview(e.target.form)
   if (h.id === 'edit' && e.target.name === 'price') updatePayPreview(e.target)
   if (e.target.name === 'search') filterEntries(e.target.value)

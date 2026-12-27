@@ -170,6 +170,17 @@ const HabitIcons = (() => {
   function suggest(x) {
     const n = x.name.toLowerCase(),
       unit = (x.custom || '').trim().toLowerCase()
+    if (x.kind === 'task') {
+      if (/оплат|заплат|плат[её]ж|бюджет|банк|сч[её]т|налог|перевести деньги/.test(n)) return 13
+      if (/врач|стоматолог|аптек|лекарств|поликлиник|здоров/.test(n)) return 10
+      if (/убор|убрать|ремонт|домой|квартир|посуд|стирк|починить/.test(n)) return 15
+      if (/встреч|созвон|позвон|напомн|записаться|звонок/.test(n)) return 8
+      if (/отч[её]т|презентац|договор|клиент|офис|работ[ауеы]|проект|резюме/.test(n)) return 9
+      if (/продукт|купить еду/.test(n)) return 7
+      if (/кофе|отдых|перерыв/.test(n)) return 12
+      if (/экзамен|урок|лекци|курс |домашнее задание/.test(n)) return 0
+      if (/цель|достичь|завершить/.test(n)) return 14
+    }
     if (x.unit === 'steps' || /шаг|ходьб|прогул|ежедневная активность/.test(n)) return 3
     if (/румын|язык|словар|изуч|читать|чтени|книг|учёб|учеб/.test(n)) return 0
     if (/трениров|физическ|спорт|зарядк|отжим|присед/.test(n)) return 1
@@ -177,7 +188,7 @@ const HabitIcons = (() => {
     if (/водн|вод[ауы]|питьев/.test(n) || unit === 'мл') return 2
     if (/сон|сна|спать|высп|отбой/.test(n)) return 4
     if (/питан|рацион|завтрак|обед|ужин|овощ|фрукт/.test(n)) return 7
-    return x.icon ?? 6
+    return x.kind === 'task' ? 11 : (x.icon ?? 6)
   }
   function chosen(x) {
     return (x.icon ?? 6) < 8 ? suggest(x) : x.icon - 8
@@ -196,9 +207,9 @@ const HabitIcons = (() => {
     const option = (i) =>
       `<label title="${name(i)}"><input type="radio" name="icon" aria-label="${name(i)}" value="${i + 8}" ${x.icon === i + 8 ? 'checked' : ''}><span>${glyph(i)}</span></label>`
     return `<details class="habitPick" style="--habit-color:${color(x.color)}"><summary><span class="habitPreview">${caption(x)}</span></summary>
-      <label class="habitAuto"><input type="radio" name="icon" value="${auto}" ${(x.icon ?? 6) < 8 ? 'checked' : ''}> По названию и режиму</label>
+      <label class="habitAuto"><input type="radio" name="icon" value="${auto}" ${(x.icon ?? 6) < 8 ? 'checked' : ''}> ${x.kind === 'task' ? 'По названию задачи' : 'По названию и режиму'}</label>
       <div class="habitChoices">${pictures.map((_, i) => option(i)).join('')}</div>
-      <div class="habitTint">${input('Цвет', 'color', x.color, 'color')}</div>
+      <div class="habitTint">${input('Цвет', 'color', color(x.color), 'color')}</div>
       <details><summary>Прежние символы</summary><div class="habitChoices">${classic.map((_, i) => option(i + 16)).join('')}</div></details></details>`
   }
   function preview(form) {
@@ -206,8 +217,9 @@ const HabitIcons = (() => {
     const x = {
       name: f.namedItem('name').value,
       icon: +f.icon.value,
-      unit: f.unit.value,
-      custom: f.custom.value,
+      kind: f.unit ? 'habit' : 'task',
+      unit: f.unit?.value,
+      custom: f.custom?.value,
       color: f.color.value,
     }
     form.querySelector('.habitPick').style.setProperty('--habit-color', color(x.color))

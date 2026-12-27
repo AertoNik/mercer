@@ -99,15 +99,14 @@ function validate(data) {
     check(!('skipped' in x) || (arr(x.skipped) && x.skipped.every(validDay)))
     check(['habit', 'task'].includes(x.kind))
     items.set(x.id, x)
+    // Tasks saved before 2.1.3 have neither field. Resolve their icon without rewriting the record.
+    if (x.kind === 'habit' || 'icon' in x || 'color' in x)
+      check(HabitIcons.valid(x.icon) && str(x.color) && /^#[\da-f]{6}$/i.test(x.color))
     if (x.kind === 'habit') {
       check(
         (x.description === undefined || str(x.description)) &&
           has(units, x.unit) &&
-          int(x.icon) &&
-          HabitIcons.valid(x.icon) &&
-          str(x.custom) &&
-          str(x.color) &&
-          /^#[\da-f]{6}$/i.test(x.color),
+          str(x.custom),
       )
       check(
         arr(x.rules) &&
@@ -366,7 +365,7 @@ function settingsView(h) {
         .map(([id, v]) => (id === 'sms' ? Inbox.button() : act(v + '  ›', 'go:' + id)))
         .join(
           '',
-        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.1.2 · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
+        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.1.3 · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
       'Профиль',
       'go:profile',
     )

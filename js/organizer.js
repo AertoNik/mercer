@@ -60,7 +60,7 @@ function row(x, d, pay) {
   }
   if (!yes && x.price) sub.push('+' + money(payCents(x.price, pay.forDate(x, d))))
   if (yes) sub.push(money(m.amount))
-  const icon = habit ? HabitIcons.image(x) : ''
+  const icon = HabitIcons.image(x)
   return `<div class="row">${act('<i>' + (yes ? '✓' : '') + '</i>', 'tick:' + x.id + ':' + d, 'tick ' + (yes ? 'yes' : ''), 'aria-label="' + (yes ? 'Отменить' : 'Выполнить') + ' ' + esc(x.name) + '" ' + (d > today() ? 'disabled' : '') + ' aria-pressed="' + !!yes + '"')}${act(`${icon}<b class="${yes ? 'strike' : ''}">${esc(m?.name || x.name)}</b><small>${esc(sub.join(' · '))}</small>`, (habit ? 'track:' : 'edit:') + x.id + ':' + d, 'content')}</div>`
 }
 function listView(h) {
@@ -139,6 +139,7 @@ function updatePayPreview(el) {
 function editView(h) {
   const { rate } = payroll()
   const x = byId(db.items, h.item) || {
+    kind: h.kind,
     name: '',
     date: h.day || today(),
     days: allDays,
@@ -171,8 +172,9 @@ function editView(h) {
     ? dayPicker +
       select('Режим', 'unit', units, x.unit) +
       input('Цель', 'goal', x.goal, 'number', 'step="any" min="0.001" max="100000000" required') +
-      `<details><summary>Категория, описание и единица</summary>${area('Описание', 'description', x.description)}${input('Своя единица', 'custom', x.custom)}${category}</details>${HabitIcons.picker(x)}`
+      `<details><summary>Категория, описание и единица</summary>${area('Описание', 'description', x.description)}${input('Своя единица', 'custom', x.custom)}${category}</details>`
     : `<details ${x.repeat && x.repeat !== 'none' ? 'open' : ''}><summary>Описание, время и повтор</summary>${area('Описание', 'description', x.description)}${input('Время', 'time', x.time, 'time')}${category}${select('Приоритет', 'priority', { normal: 'Обычный', high: 'Высокий', low: 'Низкий' }, x.priority)}${select('Повторение', 'repeat', repeats, x.repeat)}<div id="customDays" ${x.repeat === 'custom' ? '' : 'hidden'}>${dayPicker}</div></details>`
+  extra += HabitIcons.picker(x)
   if (h.day && x.kind === 'task' && x.repeat !== 'none' && !mark(x, h.day) && scheduled(x, h.day)) {
     extra += `<details><summary>Перенести только ${short(h.day)}</summary>${fieldDate('moveTo', shift(h.day, 1), 'Новая дата')}${act('Перенести без изменения серии', 'reschedule')}</details>`
   }
@@ -553,6 +555,8 @@ async function organizerSubmit(form, f) {
     category: +f.get('category'),
     days,
     repeat: rep,
+    color: f.get('color'),
+    icon: +f.get('icon'),
     goal: 1,
     removed: false,
   }
@@ -562,8 +566,6 @@ async function organizerSubmit(form, f) {
       unit: f.get('unit'),
       goal: f.get('unit') === 'check' ? 1 : +f.get('goal'),
       custom: f.get('custom'),
-      color: f.get('color'),
-      icon: +f.get('icon'),
       rules: x?.rules || [{ from: d, paused: false, days }],
     })
     if (x) setRule(data, x.rules.at(-1).paused)
