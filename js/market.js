@@ -362,11 +362,17 @@ const Market = (() => {
         : '')
     )
   }
+  function premiumTabs(h, all, label) {
+    return tabs({ all, premium: label }, 'marketSet', h.premium ? 'premium' : 'all')
+  }
   function listings(h) {
     const b = B.read(),
       r = h.rent,
       field = r ? 'rent' : 'price'
     let xs = D.items.filter((x) => x.group === h.group && x[field])
+    const curated = xs.filter((x) => x.premium)
+    const collected = curated.filter((x) => b.owned.has(x.id)).length
+    if (curated.length && h.premium) xs = curated
     const travel = h.group === 6
     if (travel && h.region && h.region !== 'all') xs = xs.filter((x) => x.trip.region === h.region)
     const carTab = h.group === 0 && !r
@@ -375,20 +381,22 @@ const Market = (() => {
     const toolbar = `<div class="wpSort">${select('Цена', 'mSort', { low: 'Сначала дешевле', high: 'Сначала дороже' }, h.sort || 'low')}</div>`
     screen(
       D.groups[h.group],
-      (travel
-        ? link('<b>Паспорт путешествий</b><em>›</em>', 'go:passport') +
-          `<div class="wpSort">${select('Регион', 'mRegion', D.regions, h.region || 'all')}</div>`
-        : carTab
-          ? tabs({ new: 'Новые', used: 'С пробегом' }, 'carType', h.used ? 'used' : 'new')
-          : section(
-              h.group >= 6
-                ? h.group === 9
-                  ? 'Без автопродления'
-                  : 'Разовая оплата'
-                : r
-                  ? 'Аренда'
-                  : 'Купить',
-            )) +
+      (curated.length
+        ? premiumTabs(h, 'Все', `Премиум · ${collected}/${curated.length}`)
+        : travel
+          ? link('<b>Паспорт путешествий</b><em>›</em>', 'go:passport') +
+            `<div class="wpSort">${select('Регион', 'mRegion', D.regions, h.region || 'all')}</div>`
+          : carTab
+            ? tabs({ new: 'Новые', used: 'С пробегом' }, 'carType', h.used ? 'used' : 'new')
+            : section(
+                h.group >= 6
+                  ? h.group === 9
+                    ? 'Без автопродления'
+                    : 'Разовая оплата'
+                  : r
+                    ? 'Аренда'
+                    : 'Купить',
+              )) +
         toolbar +
         results(h, xs, (x) =>
           row(
@@ -456,6 +464,18 @@ const Market = (() => {
           )
         : 'Оценка стоимости услуги в ценах 2005 года.'
       if (x.monthly) reason += ' Условия абонемента игровые.'
+    } else if (x.note) {
+      reason = 'Оценка в ценах 2005 года. '
+      if (source) {
+        const label = [701, 709, 713].includes(x.number)
+          ? 'Аукцион 2005 г. · близкая модель'
+          : x.number === 726
+            ? 'Цены у коллекционеров'
+            : x.number === 721
+              ? 'Архив цен серии'
+              : 'Цены на часы в США'
+        reason += historical(source, label)
+      }
     } else if (source) reason = historical(source, 'Ориентир цены покупки · США')
     const subject =
       x.group === 1
@@ -510,6 +530,7 @@ const Market = (() => {
       ${B.canPay(c) ? button('Продлить · ' + money(c.fee), 'deal:renew') : ''}
       ${act(c.deposit ? 'Завершить аренду' : 'Вернуть автомобиль', 'deal:checkin')}`
   }
+  const collectionBand = '<div class="wpCollection">MERCER <span>◆</span> COLLECTION</div>'
   function offer(h) {
     const x = D.byId.get(h.item),
       b = B.read(),
@@ -531,8 +552,8 @@ const Market = (() => {
     else deal = rent ? rental(x, h) : button('Купить · ' + price(x, false), 'deal:acquire')
     screen(
       'Предложение',
-      `${gallery(h, x)}<div class="productBody"><div class="productTitle"><b>${esc(x.name)}</b>${act(fav(x.id) ? '★' : '☆', 'star', 'star', 'aria-label="Избранное" aria-pressed="' + fav(x.id) + '"')}</div>
-      ${x.year ? '<div class="wpMileage">' + odometer(x) + '</div>' : ''}<small>${esc(x.details)}</small>${nav}${deal}${info(x)}</div>`,
+      `${x.premium ? collectionBand : ''}${gallery(h, x)}<div class="productBody"><div class="productTitle"><b>${esc(x.name)}</b>${act(fav(x.id) ? '★' : '☆', 'star', 'star', 'aria-label="Избранное" aria-pressed="' + fav(x.id) + '"')}</div>
+      ${x.year ? '<div class="wpMileage">' + odometer(x) + '</div>' : ''}<small>${esc(x.details)}</small>${nav}${deal}${x.note ? `<div class="wpNote">${esc(x.note)}</div>` : ''}${info(x)}</div>`,
       'Фото',
       'photo',
     )
@@ -540,13 +561,18 @@ const Market = (() => {
   function owned(h) {
     const b = B.read(),
       xs = [...b.owned.keys()].reverse().map((id) => D.byId.get(id))
+    const collected = xs.filter((x) => x.premium)
+    if (!collected.length) h.premium = false
+    const heading = collected.length
+      ? premiumTabs(h, 'Все · ' + xs.length, 'Коллекция · ' + collected.length)
+      : section('В собственности · ' + xs.length)
     const value = xs.reduce((v, x) => v + x.price, 0)
     const deposit = [...b.active.values()].reduce((a, c) => a + c.deposit, 0)
     screen(
       'Имущество',
       `<div class="capital"><small>ОБЩИЙ КАПИТАЛ</small><strong>${money(totals().balance + value + deposit)}</strong>
       ${split('На счёте', money(totals().balance))}${split('Покупки', money(value))}${deposit ? split('Залоги', money(deposit)) : ''}</div>
-      ${section('В собственности · ' + xs.length)}${results(h, xs, (x) => row(x, false, 'Куплено ' + stamp(b.owned.get(x.id).date), 'offer:', 'Продать · ' + money(B.sale(x))))}`,
+      ${heading}${results(h, h.premium ? collected : xs, (x) => row(x, false, 'Куплено ' + stamp(b.owned.get(x.id).date), 'offer:', 'Продать · ' + money(B.sale(x))))}`,
     )
   }
   function contracts(h) {
@@ -745,6 +771,11 @@ const Market = (() => {
         break
       case 'group':
         go('listings', { group: Number(b), rent: h.rent })
+        break
+      case 'marketSet':
+        h.premium = b === 'premium'
+        h.scroll = h.index = 0
+        render()
         break
       case 'carType':
         h.used = b === 'used'
