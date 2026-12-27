@@ -38,12 +38,17 @@ function career() {
     pad(level + 1) + ' / 10',
   )
   const card = page.querySelector('.paper')
+  const foil = card.querySelector('linearGradient')
   card.onpointermove = (e) => {
     if (db.settings.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const r = card.getBoundingClientRect()
+    foil?.setAttribute('gradientTransform', 'translate(' + (250 * ((e.clientX-r.left)/r.width-.5)) + ' 0)')
     card.style.transform = `perspective(600px) rotateX(${6 - (12 * (e.clientY - r.top)) / r.height}deg) rotateY(${(10 * (e.clientX - r.left)) / r.width - 5}deg)`
   }
-  card.onpointerleave = () => (card.style.transform = '')
+  card.onpointerleave = () => {
+    card.style.transform = ''
+    foil?.removeAttribute('gradientTransform')
+  }
   card.onpointerup = card.onpointerleave
 }
 function shop(h) {

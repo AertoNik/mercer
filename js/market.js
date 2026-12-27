@@ -42,20 +42,225 @@ const Market = (() => {
     const n = alerts(B.read()).length
     return button('MERCER Market' + (n ? ' · сроки аренды (' + n + ')' : '') + '  ›', 'go:market')
   }
+  // Each plate is drawn at the same 3.5 × 2 inch scale. Type stays vector at any zoom.
   function businessCard(rank) {
-    const owner = person(),
-      sign = owner
-        .trim()
-        .split(/\s+/u)
-        .slice(0, 2)
-        .map((p) => Array.from(p)[0])
+    const owner = person()
+    if (rank === 0)
+      return `<div class="plaque paper rankCard rank0"><div class="callingBrand">MERCER<span>C O R P O R A T I O N</span></div>
+      <div class="callingName"><b>${esc(owner.slice(0, 32))}</b><span>${ranks[0][0].toUpperCase()}</span></div>
+      <div class="callingFoot">MANHATTAN &nbsp; · &nbsp; NEW YORK</div></div>`
+    const position = ranks[rank][0]
+    const initials = owner
+      .trim()
+      .split(/\s+/u)
+      .slice(0, 2)
+      .map((s) => Array.from(s)[0].toUpperCase())
+      .join('')
+    const serif = "Georgia, 'Times New Roman', serif",
+      sans = 'Arial, sans-serif'
+    const measure = document.createElement('canvas').getContext('2d')
+    const foil = `url(#mercerFoil${rank})`
+    const accent = rank >= 6 ? foil : 'var(--foil)'
+    const text = (
+      label,
+      x,
+      y,
+      size,
+      spacing,
+      anchor = 'middle',
+      color = 'currentColor',
+      face = serif,
+      style = '',
+      width = 620,
+    ) => {
+      measure.font = `${style} ${size}px ${face}`.trim()
+      const fit =
+        measure.measureText(label).width + spacing * Array.from(label).length > width
+          ? ` textLength="${width}" lengthAdjust="spacingAndGlyphs"`
+          : ''
+      return `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="${face}" font-size="${size}" letter-spacing="${spacing}" fill="${color}" ${style === 'italic' ? 'font-style="italic"' : style === 'bold' ? 'font-weight="bold"' : ''}${fit}>${esc(label)}</text>`
+    }
+    const name = (x, y, size, width, align = 'middle', face = serif, style = '', caps = false) => {
+      const value = caps ? owner.toUpperCase() : owner
+      const spacing = caps ? 2 : 0.4
+      measure.font = `${style} ${size}px ${face}`.trim()
+      const ratio = width / (measure.measureText(value).width + spacing * Array.from(value).length)
+      if (ratio >= 0.64)
+        return text(
+          value,
+          x,
+          y,
+          size * Math.min(1, ratio),
+          spacing,
+          align,
+          'currentColor',
+          face,
+          style,
+          width,
+        )
+      const words = Array.from(value),
+        mid = Math.floor(words.length / 2)
+      const br =
+        words.reduce(
+          (best, ch, i) => (ch === ' ' && Math.abs(i - mid) < Math.abs(best - mid) ? i : best),
+          0,
+        ) || mid
+      return [words.slice(0, br), words.slice(br)]
+        .map((line, i) =>
+          text(line.join('').trim(), x, y - 20 + 30 * i, 27, 0.4, align, 'currentColor', face, style, width),
+        )
         .join('')
-        .toUpperCase()
-    return `<div class="plaque paper rankCard rank${rank}"><div class="callingBrand">MERCER<span>C O R P O R A T I O N</span></div>
-    ${rank > 1 ? `<i class="crest">${rank === 9 ? esc(sign) : 'M'}</i>` : ''}
-    <div class="callingName"><b>${esc(owner.slice(0, 32))}</b><span>${ranks[rank][0].toUpperCase()}</span></div>
-    <div class="callingFoot">MANHATTAN &nbsp; · &nbsp; NEW YORK</div></div>`
+    }
+    const title = (x, y, align = 'middle', spacing = 3.1) =>
+      text(position.toUpperCase(), x, y, 21, spacing, align, accent, sans)
+    const brand = (x, y, align = 'middle', scale = 1) => `<g transform="translate(${x} ${y}) scale(${scale})">
+      ${text('MERCER', 0, 0, 32, 5.4, align, accent, serif, 'bold')}
+      ${text('CORPORATION', 0, 25, 15, 3.25, align, accent, sans)}</g>`
+    const city = (x, y, align = 'middle') => text('MANHATTAN   ·   NEW YORK', x, y, 18, 3, align, accent)
+    const line = (d, w = 1.5, color = accent) =>
+      `<path d="${d}" stroke="${color}" stroke-width="${w}" fill="none"/>`
+    const repeat = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join('')
+    const emblem = `<path fill="${accent}" d="M0 0h11l24 40L59 0h11v60h-9V16L35 59 9 16v44H0zM15 32l8 13v15h-8zM47 45l8-13v28h-8z"/>`
+    let art
+    switch (rank) {
+      case 1: // A two-colour, left-aligned office letterhead
+        art =
+          brand(49, 66, 'start', 0.93) +
+          text('MANHATTAN', 650, 63, 18, 3, 'end', accent, sans) +
+          text('NEW YORK', 650, 88, 18, 3, 'end', accent, sans) +
+          line('M49 115H651', 1.5) +
+          name(49, 255, 46, 602, 'start') +
+          text(position, 50, 301, 30, 1, 'start', accent, serif, 'italic')
+        break
+      case 2: // A compact trademark and asymmetric column of type
+        art =
+          `<g transform="translate(43 94)">${emblem}</g>` +
+          line('M153 62V332', 2) +
+          name(192, 155, 39, 476, 'start', sans) +
+          title(194, 203, 'start', 2.6) +
+          text('MERCER CORPORATION', 194, 289, 21, 3, 'start', accent, sans, 'bold') +
+          city(194, 324, 'start')
+        break
+      case 3: // Black letterpress with a small printer's ornament
+        art =
+          text('MANHATTAN', 48, 64, 20, 2.4, 'start') +
+          brand(653, 57, 'end', 0.86) +
+          name(350, 202, 40, 604, 'middle', serif, '', true) +
+          text(position, 350, 249, 28, 1.3, 'middle', accent, serif, 'italic') +
+          line('M223 310H333M367 310H477M341 310l9 -6 9 6-9 6Z') +
+          text('NEW YORK', 350, 355, 19, 5)
+        break
+      case 4: {
+        // A ruled, engraved Manhattan skyline
+        const roofs = [
+          35, 53, 67, 48, 84, 61, 39, 62, 55, 92, 71, 54, 82, 58, 74, 87, 41, 60, 122, 56, 43, 80, 52, 37, 64,
+        ]
+        const skyline = roofs
+          .map((h, i) => {
+            const x = 28 * i,
+              y = 395 - h
+            return (
+              line(`M${x} 395v-${h}h26v${h}M${x + 6} ${y}v-7h14v7`, 1.8) +
+              repeat(4, (j) => line(`M${x + 5 + j * 5} ${y + 6}V395`, 1.2)) +
+              (h > 100 ? line(`M${x + 9} ${y - 7}v-14h8v14M${x + 13} ${y - 21}v-31`, 2) : '')
+            )
+          })
+          .join('')
+        art =
+          `<g opacity=".57">${skyline}</g>` +
+          brand(47, 64, 'start') +
+          city(654, 66, 'end') +
+          name(47, 185, 46, 605, 'start') +
+          title(49, 230, 'start')
+        break
+      }
+      case 5: // Stepped corner dies and a single line of claret ink
+        art =
+          line('M52 23H648V38H666V54H679V341H666V357H648V372H52V357H34V341H21V54H34V38H52Z', 2) +
+          line('M63 31H637V47H657V63H671V332H657V348H637V364H63V348H43V332H29V63H43V47H63Z', 1) +
+          text('MERCER CORPORATION', 350, 96, 24, 5, 'middle', accent, serif, 'bold') +
+          name(350, 202, 44, 570) +
+          text(position.toUpperCase(), 350, 252, 22, 5) +
+          line('M240 244H200M460 244H500', 2) +
+          city(350, 329)
+        break
+      case 6: // Silver architectural column on navy laid stock
+        art =
+          `<g transform="translate(51 163)">${emblem}</g>` +
+          repeat(7, (i) =>
+            line(
+              `M${56 + 10 * i} 0v${128 - 7 * Math.abs(i - 3)}M${56 + 10 * i} 395v-${136 - 7 * Math.abs(i - 3)}`,
+              1.8,
+            ),
+          ) +
+          line('M162 0V395M169 0V395', 1.3) +
+          brand(640, 76, 'end', 0.94) +
+          name(640, 213, 44, 439, 'end') +
+          title(640, 261, 'end', 5) +
+          city(640, 337, 'end')
+        break
+      case 7: // Engraved rosette, copper on unbleached cotton
+        art =
+          `<g transform="translate(350 89)" fill="none" stroke="${foil}">
+          ${repeat(32, (i) => `<ellipse rx="40" ry="62" transform="rotate(${i * 5.625})" stroke-width=".95"/>`)}
+          <circle r="36" stroke-width="2"/></g>` +
+          text('M', 350, 106, 48, 0, 'middle', foil, serif, 'bold') +
+          text('MERCER', 161, 95, 22, 4, 'middle', accent, serif, 'bold') +
+          text('CORPORATION', 533, 95, 18, 2.5, 'middle', accent) +
+          line('M69 112H252M434 112H630', 1.4) +
+          name(350, 223, 47, 612) +
+          text(position, 350, 271, 29, 1, 'middle', accent, serif, 'italic') +
+          city(350, 353)
+        break
+      case 8: // Gold architectural engraving, black board
+        art =
+          `<g opacity=".86">${repeat(13, (i) => line(`M${495 + i * 12} 395V${232 + i * 9}L700 ${27 + i * 21}`, i % 4 === 0 ? 3 : 1.3))}</g>` +
+          brand(47, 70, 'start', 1.08) +
+          name(47, 200, 43, 506, 'start') +
+          title(49, 247, 'start', 5) +
+          line('M49 277H128', 3) +
+          city(49, 348, 'start')
+        break
+      case 9: {
+        // Bespoke initials, engraved laurel and gilt edge
+        const laurel = `<g transform="translate(350 94)" fill="${foil}">${[-1, 1]
+          .map(
+            (side) => `<g transform="scale(${side} 1)">
+          ${line('M-9 58 L0 60 A60 60 0 0 0 54.38 -25.36', 1.8)}
+          ${repeat(9, (i) => `<path transform="rotate(${-i * 12 - 6}) translate(0 60)" d="M0 0Q1 -10 12 -14Q10 -4 0 0M0 0Q12 0 16 11Q5 11 0 0"/>`)}
+          </g>`,
+          )
+          .join('')}</g>`
+        art =
+          line('M14 14H686V381H14ZM20 20H680V375H20Z', 1.6) +
+          laurel +
+          text(initials, 350, 109, 49, -2, 'middle', foil, serif, 'italic', 85) +
+          text('MANHATTAN', 161, 107, 18, 3, 'middle', foil) +
+          text('NEW YORK', 539, 107, 18, 3, 'middle', foil) +
+          name(350, 222, 45, 599, 'middle', serif, '', true) +
+          title(350, 266, 'middle', 3.2) +
+          line('M80 327H166M534 327H620', 1.6) +
+          text('MERCER CORPORATION', 350, 334, 20, 3.6, 'middle', foil, serif, 'bold')
+        break
+      }
+    }
+    const metal =
+      rank === 6
+        ? ['#9eafc0', '#fff', '#bccedd']
+        : rank === 7
+          ? ['#694123', '#ac7039', '#613918']
+          : ['#c39146', '#fff0b9', '#d1a058']
+    return `<div class="plaque paper rankCard stationery rank${rank}">
+      <svg viewBox="0 0 700 395" role="img" aria-label="${esc('Mercer Corporation · ' + owner + ' · ' + position + ' · Manhattan, New York')}">
+      ${
+        rank >= 6
+          ? `<defs><linearGradient id="mercerFoil${rank}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="700" y2="175" spreadMethod="reflect">
+        ${[0, 1, 2, 1, 0].map((k, i) => `<stop offset="${i / 4}" stop-color="${metal[k]}"/>`).join('')}</linearGradient></defs>`
+          : ''
+      }
+      ${art}</svg></div>`
   }
+
   function screen(title, html, center = 'В Market', action = 'marketHome') {
     layout(
       title,

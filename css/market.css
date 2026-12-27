@@ -379,117 +379,94 @@
   color: var(--foil);
   letter-spacing: 0.19em;
 }
-.crest {
+.paper.rankCard.stationery {
+  border: 1px solid var(--edge, #beb9b0);
+  border-radius: 1px;
+  padding: 0;
+  aspect-ratio: 700 / 395;
+  box-shadow:
+    inset 0 1px #fff5,
+    0 1px var(--edge, #cfc9bc),
+    0 2px 3px #382e2445,
+    1px 7px 12px -5px #17100e50;
+}
+.stationery svg {
+  display: block;
+  width: 100%;
+  height: 100%;
   position: absolute;
-  right: 5%;
-  top: 9%;
-  height: 15cqw;
-  min-width: 15cqw;
-  display: grid;
-  place-items: center;
-  font: italic bold 8cqw/1 Georgia;
-  color: var(--foil);
-  border: 1px solid;
-  border-radius: 50%;
+  inset: 0;
+  pointer-events: none;
 }
-.rankCard.rank1 {
-  --stock: #fff9e6;
-  --foil: #6b5135;
-  border-left: 5px solid #ab9566;
-}
-.rankCard.rank2 {
-  --stock: #f5f1e8;
-  --foil: #424447;
-  text-shadow:
-    0 1px 0 white,
-    0 -1px 0 #0002;
-  box-shadow:
-    inset 0 0 0 5px #fff5,
-    2px 4px 10px #0003;
-}
-.rankCard.rank3 {
-  --stock: linear-gradient(125deg, #f5f9fa, #dde3ed);
-  --foil: #445876;
-  --inkCard: #183153;
-  border-top: 5px solid #7d90a5;
-}
-.rankCard.rank4 {
-  --stock: #fff9e9;
-  --foil: #756342;
-  box-shadow:
-    inset 0 0 0 4px #fff9e9,
-    inset 0 0 0 5px #c2ae81,
-    2px 4px 12px #0003;
-}
-.rankCard.rank5 {
-  --stock: #f4ebd6;
-  --foil: #876419;
-  --inkCard: #3c301f;
-  border-bottom: 6px double #ab8840;
-}
-.rankCard.rank6 {
-  --stock: linear-gradient(124deg, #183654, #0b192e);
-  --foil: #c7dae8;
-  --inkCard: #fafafa;
-}
-.rankCard.rank7 {
-  --stock: linear-gradient(120deg, #101012, #292a2c, #101011);
-  --foil: #ebc779;
-  --inkCard: #fff3d7;
-  border-color: #957b4c;
-}
-.rankCard.rank8 {
-  --stock: linear-gradient(105deg, #b1b9c6, #fff 26%, #c3cad1 54%, #f8faff 80%, #b3bec9);
-  --inkCard: #142334;
-  --foil: #3e4e63;
-  border: 4px double #8a939d;
-}
-.rankCard.rank9 {
-  --stock: radial-gradient(circle at 70% 25%, #53242a, #230e18 76%);
-  --inkCard: #fff1d3;
-  --foil: #f9d890;
-  box-shadow:
-    inset 0 0 0 4px #26101a,
-    inset 0 0 0 5px #be924f,
-    inset 0 0 0 8px #331c22,
-    inset 0 0 0 9px #aa80444d,
-    3px 5px 13px #0005;
-  border-color: #b28e58;
-}
-.rankCard:is(.rank6, .rank7, .rank8, .rank9) .callingName {
-  padding-left: 4%;
-  border-left: 2px solid var(--foil);
-}
-.rankCard:is(.rank3, .rank6) .crest {
-  border-radius: 0;
-  border-width: 2px;
-}
-.rankCard:is(.rank4, .rank5, .rank7) .crest {
-  border: 3px double;
-}
-.rankCard.rank8 .crest {
-  border: 3px double;
-  border-radius: 50% 50% 20% 20%;
-}
-.rankCard.rank9 .crest {
-  border: 3px double;
-  font-size: 6cqw;
-  box-shadow: 0 0 0 2px #b28e5838;
-}
-.rankCard:is(.rank6, .rank7, .rank9):before {
-  mix-blend-mode: screen;
+.paper.stationery::before {
   opacity: 0.13;
+  background-size: 145px;
 }
-.rankCard:is(.rank5, .rank7, .rank9) .callingBrand {
-  font-weight: bold;
-  background: linear-gradient(110deg, var(--foil), #fff1b1 35%, #b98b42 48%, var(--foil));
-  background-clip: text;
-  color: transparent;
+.stationery text {
+  text-shadow:
+    0 1.5px 1px #fff9,
+    0 -1px 0.6px #28180630;
 }
-.rankCard.rank5 .callingBrand {
-  background: none;
-  color: var(--foil);
+.stationery.rank1 {
+  --stock: #faf6eb;
+  --inkCard: #2a2520;
+  --foil: #655440;
 }
+.stationery.rank2 {
+  --stock: linear-gradient(116deg, #e4e6e5, #f9faf8);
+  --inkCard: #1a2839;
+  --foil: #345275;
+}
+.stationery.rank3 {
+  --stock: #faf9f4;
+  --inkCard: #191814;
+  --foil: #27221e;
+}
+.stationery.rank4 {
+  --stock: linear-gradient(#e9f0f4, #d7e1eb);
+  --inkCard: #132b45;
+  --foil: #284663;
+  --edge: #9da8b5;
+}
+.stationery.rank5 {
+  --stock: linear-gradient(115deg, #efe5cd, #fcf6e6 60%, #f4ead9);
+  --inkCard: #341e1c;
+  --foil: #763833;
+  --edge: #ae9578;
+}
+.stationery.rank6 {
+  --stock:
+    repeating-linear-gradient(0deg, #ffffff06 0 0.5px, transparent 0.5px 2px),
+    linear-gradient(115deg, #0c1c30, #233952 55%, #0d1f34);
+  --inkCard: #f6f8ff;
+  --edge: #182638;
+}
+.stationery.rank7 {
+  --stock: radial-gradient(ellipse at 58% 22%, #fffdf3, #efe3ce);
+  --inkCard: #302016;
+  --edge: #b58d5f;
+}
+.stationery.rank7::before {
+  opacity: 0.2;
+}
+.stationery.rank8 {
+  --stock: linear-gradient(124deg, #1b1b1c, #313031 45%, #141414 90%);
+  --inkCard: #fff4d9;
+  --edge: #382d20;
+}
+.stationery.rank9 {
+  --stock: radial-gradient(ellipse at 62% 20%, #632932, #3d151f 66%, #2a0f17);
+  --inkCard: #fff2d5;
+  --edge: #a77f43;
+}
+.paper.stationery:is(.rank6, .rank8, .rank9)::before {
+  mix-blend-mode: screen;
+  opacity: 0.115;
+}
+.stationery:is(.rank6, .rank8, .rank9) text {
+  text-shadow: 0 2px 1px #0009;
+}
+
 @media (max-width: 355px) {
   .wapLink {
     padding: 8px;
