@@ -113,7 +113,7 @@ const MarketBook = (() => {
     const item = MarketData.byId.get(ref)
     const l = { type, ref, id: uid(), date: d, time: new Date().toISOString(), title: item.name, ...extra }
     apply(book, l, totals().balance, false)
-    db.ledger.push(l)
+    logOperation(l)
     return l
   }
   function settle() {

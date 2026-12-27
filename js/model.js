@@ -215,8 +215,13 @@ function income(d = '', to = '9999') {
     0,
   )
 }
+function logOperation(entry) {
+  db.ledger.push(entry)
+  db.smsUnread ??= []
+  db.smsUnread.push(entry.id)
+}
 function post(type, amount, title, ref, d = today()) {
-  db.ledger.push({ type, amount, title, ref, id: uid(), date: d, time: new Date().toISOString() })
+  logOperation({ type, amount, title, ref, id: uid(), date: d, time: new Date().toISOString() })
 }
 // Always calculate from base cents. A repeat after undo retains its original rate.
 const payCents = (base, rate10) => Math.round((base * rate10) / 10)
@@ -233,7 +238,8 @@ function payroll() {
   return { rate, forDate: (x, d) => original.get(keyFor(x, d)) ?? rate }
 }
 function threshold(i, difficulty = db.settings.difficulty) {
-  return [Math.round(ranks[i][2] * difficulty) * 100, Math.ceil(ranks[i][3] * difficulty)]
+  const scale = Math.round(difficulty * 10)
+  return [Math.round((ranks[i][2] * scale) / 10) * 100, Math.ceil((ranks[i][3] * scale) / 10)]
 }
 function promote() {
   let { level, count, salary } = totals(),

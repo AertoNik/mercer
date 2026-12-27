@@ -44,13 +44,13 @@ function validate(data) {
     bool = (v) => typeof v === 'boolean'
   const validDay = (d) =>
     str(d) && /^\d{4}-\d\d-\d\d$/.test(d) && day(date(d)) === d && d >= '1900' && d < '2200'
-  const category = (i) => int(i) && i >= 0 && i < 6
+  const category = (i) => int(i) && i >= 0 && i < data.categories.length
   const days = (a) => arr(a) && a.every((n) => int(n) && n >= 0 && n < 7)
   const has = (o, k) => str(k) && Object.hasOwn(o, k)
   check(obj(data) && data.version === 1 && int(data.revision) && validDay(data.created))
   for (let key of ['items', 'notes', 'diary', 'metrics', 'ledger', 'rewards', 'categories'])
     check(arr(data[key]))
-  check(data.categories.length === 6 && data.categories.every(str) && obj(data.marks))
+  check(data.categories.length >= 6 && data.categories.every(str) && obj(data.marks))
   const settings = data.settings
   check(
     obj(settings) &&
@@ -58,7 +58,7 @@ function validate(data) {
   )
   check(
     has(phoneNames, settings.phone) &&
-      [0.5, 1, 2].includes(settings.difficulty) &&
+      [0.5, 0.7, 1, 2].includes(settings.difficulty) &&
       ['min', 'low', 'medium', 'high', 'auto', 'flat'].includes(settings.quality) &&
       ['auto', ...Object.keys(phoneNames)].includes(settings.profile),
   )
@@ -101,7 +101,8 @@ function validate(data) {
     items.set(x.id, x)
     if (x.kind === 'habit') {
       check(
-        has(units, x.unit) &&
+        (x.description === undefined || str(x.description)) &&
+          has(units, x.unit) &&
           int(x.icon) &&
           !!symbols[x.icon] &&
           str(x.custom) &&
@@ -161,7 +162,7 @@ function validate(data) {
       if (l.scale === undefined) check(!currentPlan && l.amount === level * 50000)
       else {
         currentPlan = true
-        check([0.5, 1, 2].includes(l.scale) && l.amount === rankBonus(level))
+        check([0.5, 0.7, 1, 2].includes(l.scale) && l.amount === rankBonus(level))
         const [cost, active] = threshold(level, l.scale)
         check(salary >= cost && activeDates.size >= active)
       }
@@ -223,6 +224,14 @@ function validate(data) {
     } else check(m.amount === 0)
   }
   check(!refs.size && owns(settings.phone, data))
+  if (data.smsUnread !== undefined) {
+    const ids = new Set(data.ledger.map((l) => l.id))
+    check(
+      arr(data.smsUnread) &&
+        new Set(data.smsUnread).size === data.smsUnread.length &&
+        data.smsUnread.every((id) => ids.has(id)),
+    )
+  }
   const activeCategories = new Set()
   for (const [k, [category]] of Object.entries(goods)) {
     if (phoneNames[k] || !Object.hasOwn(settings, k)) continue
@@ -351,12 +360,13 @@ function settingsView(h) {
         phone: 'Телефон и графика',
         audio: 'Звук и вибрация',
         data: 'Данные и резервные копии',
+        sms: 'SMS-сообщения',
         shop: 'MERCER Boutique',
       })
-        .map(([id, v]) => act(v + '  ›', 'go:' + id))
+        .map(([id, v]) => (id === 'sms' ? Inbox.button() : act(v + '  ›', 'go:' + id)))
         .join(
           '',
-        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.1 · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
+        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.1.1 · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
       'Профиль',
       'go:profile',
     )
@@ -376,7 +386,12 @@ function settingsView(h) {
       select(
         'Условия повышения',
         'difficulty',
-        { 0.5: 'Легче · ×0,5', 1: 'Обычные', 2: 'Сложнее · ×2' },
+        new Map([
+          [0.5, 'Легче · ×0,5'],
+          [0.7, 'Сбалансированные · ×0,7'],
+          [1, 'Обычные · ×1'],
+          [2, 'Сложнее · ×2'],
+        ]),
         s.difficulty,
       )
   } else if (h.id === 'phone') {

@@ -43,7 +43,7 @@ const fieldDate = (k, d, s = 'Дата', extra = '') =>
 const area = (s, k, v = '', cls = '') =>
   `<label class="${cls === 'big' ? 'editor' : ''}">${s}<textarea name="${k}" class="${cls}">${esc(v)}</textarea></label>`
 const select = (s, k, options, v) =>
-  `<label>${s}<select name="${k}">${Object.entries(options)
+  `<label>${s}<select name="${k}">${(options instanceof Map ? [...options] : Object.entries(options))
     .map(([a, b]) => `<option value="${esc(a)}" ${String(v) === a ? 'selected' : ''}>${esc(b)}</option>`)
     .join('')}</select></label>`
 const check = (s, k, v) => `<label><input type="checkbox" name="${k}" ${v ? 'checked' : ''}>${esc(s)}</label>`
@@ -95,7 +95,7 @@ function fail(e) {
 function header() {
   let v = coverInfo()
   $('header').innerHTML =
-    `<span><i aria-hidden="true" class="signal"></i><b>MERCER</b></span><span>✓ ${v.done}/${v.total}</span><span>${v.time}${db.settings.format === '12' ? (new Date().getHours() < 12 ? ' AM' : ' PM') : ''}<i class="battery" aria-hidden="true"></i></span>`
+    `<span><i aria-hidden="true" class="signal"></i><b>MERCER</b></span><span>${Inbox.indicator()}✓ ${v.done}/${v.total}</span><span>${v.time}${db.settings.format === '12' ? (new Date().getHours() < 12 ? ' AM' : ' PM') : ''}<i class="battery" aria-hidden="true"></i></span>`
   Catalog.decorate(here().prefs || db.settings)
   document.body.classList.toggle('platinum', document.body.dataset.phone === 'platinum')
   document.body.classList.toggle('burgundy', db.settings.theme)
@@ -148,7 +148,7 @@ function render() {
       phoneNames[db.settings.phone],
     )
     page.querySelectorAll('.grid button').forEach((b, i) => b.prepend(icons[i]))
-  } else if (!Catalog.view(h) && !organizerView(h) && !financeView(h)) settingsView(h)
+  } else if (!Inbox.view(h) && !Catalog.view(h) && !organizerView(h) && !financeView(h)) settingsView(h)
 }
 function choose(k) {
   if (k === 'menu' || k === '0') path = [{ id: 'home' }]
@@ -193,6 +193,7 @@ async function dispatch(key) {
     path = [{ id: 'home' }]
     return Phone.transition('out')
   }
+  if (await Inbox.handle(a, b)) return
   if (await Catalog.handle(a, b, c)) return
   if (await organizerAction(a, b, c)) return
   if (await financeAction(a, b, c)) return
@@ -237,6 +238,19 @@ page.oninput = (e) => {
   if (e.target.name === 'repeat') $('#customDays').hidden = e.target.value !== 'custom'
 }
 page.onchange = (e) => {
+  if (e.target.name === 'smsSender') {
+    Object.assign(here(), { sender: e.target.value, index: 0, scroll: 0 })
+    render()
+    return
+  }
+  if (e.target.name === 'category') {
+    const el = page.querySelector('[name=newCategory]')
+    const add = e.target.value === 'add'
+    el.closest('div').hidden = !add
+    el.required = add
+    if (add) el.focus()
+    return
+  }
   if (Market.change(e.target)) return
   if (e.target.name === 'filterGoods') {
     here().filter = e.target.value
@@ -335,7 +349,7 @@ async function boot() {
           return
         }
         if (
-          ['task', 'habit', 'home', 'bank', 'stats', 'calendar'].includes(here().id) ||
+          ['task', 'habit', 'home', 'bank', 'stats', 'calendar', 'sms', 'settings'].includes(here().id) ||
           Market.isPage(here())
         )
           refresh()

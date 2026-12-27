@@ -802,3 +802,187 @@ body:not([data-wallpaper='plain']) #page.menu {
     padding: 4px 9px;
   }
 }
+
+/* Inbox and category editor */
+.smsFlag {
+  display: inline-flex;
+  align-items: center;
+}
+.smsFlag .smsIcon {
+  width: 17px;
+  height: 13px;
+}
+.btn.smsEntry {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: center;
+  background: linear-gradient(#fcfeff, #d9e7f3 50%, #c8d9e7 51%, #e1effa);
+  color: #133c5d;
+}
+.smsEntry b {
+  border: 1px solid #60430e;
+  box-shadow: inset 0 1px #fff9;
+  border-radius: 9px;
+  min-width: 24px;
+  padding: 0 5px;
+  font-size: 13px;
+  color: #382206;
+  background: linear-gradient(#ffea97, #edb33a);
+}
+.smsList {
+  min-width: 0;
+}
+.smsTools {
+  padding: 6px 10px;
+  border-bottom: 1px solid #96a8b5;
+  background: linear-gradient(#edf4fa, #c6d3df);
+}
+.smsTools label {
+  font:
+    13px Tahoma,
+    Arial;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: #344457;
+}
+.smsTools select {
+  min-width: 0;
+  min-height: 33px;
+  width: auto;
+  max-width: 64%;
+  font-size: 14px;
+  padding: 3px 6px;
+}
+.smsRow {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 11px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  padding: 11px 12px;
+  background: linear-gradient(#fafbfc, #e6eaee);
+  border: 0;
+  border-bottom: 1px solid #adb8c2;
+  color: #253649;
+  font:
+    15px/1.3 Tahoma,
+    Arial,
+    sans-serif;
+}
+.smsRow .smsIcon {
+  height: 21px;
+}
+.smsRow.fresh {
+  background: linear-gradient(#fffef0, #fff5d9);
+  color: #0e3453;
+}
+.smsRow:not(.fresh) b {
+  font-weight: 400;
+}
+.smsLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+}
+.smsLine time {
+  font:
+    12px Tahoma,
+    Arial;
+  color: #42546a;
+}
+.smsSnippet {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: #4b5863;
+  margin-top: 3px;
+}
+.smsRow:active,
+.smsRow:focus-visible {
+  background: #c1d7e9;
+}
+.btn.smsAll {
+  margin: 10px;
+  width: calc(100% - 20px);
+}
+.smsReader {
+  margin: 10px 9px;
+  border: 1px solid #627487;
+  background: #fffae3;
+  color: #142130;
+  box-shadow: 1px 2px 3px #0002;
+  border-radius: 3px;
+}
+.smsPart {
+  padding: 10px 13px 13px;
+}
+.smsPart + .smsPart {
+  border-top: 1px solid #c9c4b3;
+}
+.smsPart time {
+  display: block;
+  font:
+    13px Tahoma,
+    Arial;
+  color: #465874;
+}
+.smsPart p,
+.habitMemo {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.smsPart p {
+  font:
+    16px/1.4 Tahoma,
+    Arial;
+}
+.habitMemo {
+  font-size: 14px;
+  line-height: 1.38;
+}
+#categoryFields {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.categoryField {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.categoryField label {
+  flex: 1;
+  min-width: 0;
+}
+.categoryField .btn {
+  width: 44px;
+  min-width: 44px;
+  font-size: 20px;
+}
+@media (max-width: 365px) {
+  #os header:has(.smsFlag) {
+    padding-inline: 6px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  header:has(.smsFlag) span {
+    gap: 4px;
+  }
+  header:has(.smsFlag) b {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+  .smsRow {
+    padding: 10px 8px;
+    gap: 8px;
+    font-size: 14px;
+  }
+}

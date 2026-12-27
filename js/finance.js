@@ -163,10 +163,12 @@ function stats(h) {
       .join('')}</details>`
     html +=
       title('Выполнение по категориям') +
-      radar(cats) +
+      (cats.length <= 16 ? radar(cats) : '') +
       cats
-        .map(([n, k], i) =>
-          split(i + 1 + '. ' + esc(db.categories[i]), n ? Math.round((k * 100) / n) + '%' : '—'),
+        .map(
+          ([n, k], i) =>
+            split(i + 1 + '. ' + esc(db.categories[i]), n ? Math.round((k * 100) / n) + '%' : '—') +
+            (cats.length > 16 && n ? '<progress value="' + k + '" max="' + n + '"></progress>' : ''),
         )
         .join('')
   }
@@ -195,6 +197,50 @@ function metrics() {
   }
   layout('Показатели', out, 'Добавить', 'submit')
 }
+function categoryField(index, name = '', used = false) {
+  const fixed = index < 6
+  const label = fixed ? 'Категория ' + (index + 1) : 'Своя категория'
+  return `<div class="categoryField" data-key="${index}">
+    ${input(label, 'c' + index, name, 'text', 'required maxlength="42"')}
+    ${fixed || used ? '' : act('×', 'dropCategory:' + index, 'btn danger', 'aria-label="Убрать категорию"')}
+    </div>`
+}
+function categoryEditor(h) {
+  const used = new Set([...db.items, ...Object.values(db.marks)].map((x) => x.category))
+  h.nextCategory = db.categories.length
+  layout(
+    'Категории',
+    `<form class="categoryEditor">
+  ${act('＋ Добавить категорию', 'addCategory')}
+  <div id="categoryFields">${db.categories.map((v, i) => categoryField(i, v, used.has(i))).join('')}</div>
+  <small>Любую категорию можно переименовать. Удалять можно свои категории без записей и истории.</small>
+  <button class="btn primary">Сохранить</button></form>`,
+    'Сохранить',
+    'submit',
+  )
+}
+function saveCategories(form, f) {
+  const names = [],
+    indices = new Map(),
+    changed = []
+  for (const row of form.querySelectorAll('.categoryField')) {
+    const key = Number(row.dataset.key)
+    const name = required(f, 'c' + key)
+    if (name !== db.categories[key]) changed.push(name.toLowerCase())
+    indices.set(key, names.length)
+    names.push(name)
+  }
+  if (changed.some((name) => names.filter((n) => n.toLowerCase() === name).length > 1))
+    throw Error('Такая категория уже есть')
+  if (names.length < 6) throw Error('Не хватает категорий')
+  // Only compact unused slots. Completed entries retain their historical category.
+  for (const entry of [...db.items, ...Object.values(db.marks)]) {
+    if (!indices.has(entry.category)) throw Error('Категория используется в записях')
+    entry.category = indices.get(entry.category)
+  }
+  db.categories = names
+}
+
 function financeView(h) {
   if (Market.view(h)) return true
   switch (h.id) {
@@ -214,16 +260,7 @@ function financeView(h) {
       metrics()
       break
     case 'categories':
-      layout(
-        'Категории',
-        '<form>' +
-          db.categories
-            .map((v, i) => input('Категория ' + (i + 1), 'c' + i, v, 'text', 'required maxlength="42"'))
-            .join('') +
-          '<button class="btn primary">Сохранить</button></form>',
-        'Сохранить',
-        'submit',
-      )
+      categoryEditor(h)
       break
     default:
       return false
@@ -233,6 +270,17 @@ function financeView(h) {
 async function financeAction(a, b) {
   if (await Market.handle(a, b)) return true
   switch (a) {
+    case 'addCategory': {
+      const list = $('#categoryFields')
+      list.insertAdjacentHTML('beforeend', categoryField(here().nextCategory++))
+      const el = list.lastElementChild.querySelector('input')
+      el.focus()
+      el.scrollIntoView({ block: 'center' })
+      break
+    }
+    case 'dropCategory':
+      page.querySelector('[data-key="' + Number(b) + '"]').remove()
+      break
     case 'preview':
       Catalog.preview(b)
       break
@@ -291,9 +339,7 @@ async function financeSubmit(form, f) {
       await Store.save(() => db.rewards.push({ name: required(f), id: uid(), price: cents(f.get('price')) }))
       break
     case 'categories':
-      await Store.save(() => {
-        db.categories = db.categories.map((_, i) => required(f, 'c' + i))
-      })
+      await Store.save(() => saveCategories(form, f))
       back()
       return true
     default:

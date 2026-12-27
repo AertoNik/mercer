@@ -606,5 +606,5 @@ const Market = (() => {
     }
     return true
   }
-  return { view, handle, isPage, change, bankButton, businessCard, calendar }
+  return { view, handle, isPage, change, bankButton, businessCard, calendar, message }
 })()

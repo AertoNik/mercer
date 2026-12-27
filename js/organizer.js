@@ -157,12 +157,16 @@ function editView(h) {
     `<small data-pay="${rate}">${payPreview(x.price, rate)}</small><div class="strip">${[25, 50, 100, 150, 250, 500].map((n) => act('$' + n, 'price:' + n, '', 'title="' + { 25: 'Минимальная', 50: 'Простая', 100: 'Обычная', 150: 'Средняя', 250: 'Сложная', 500: 'Очень сложная' }[n] + '"')).join('')}</div>`
   if (locked)
     common += `<small>Прошлые выплаты сохраняются. При повторной отметке за тот же день действует прежняя ставка.${habit ? '' : ' Для переноса задачи отмените выполнение.'}</small>`
-  let category = select('Категория', 'category', db.categories, x.category ?? 4)
+  const category =
+    select('Категория', 'category', { ...db.categories, add: '＋ Новая категория' }, x.category ?? 4) +
+    '<div hidden>' +
+    input('Название категории', 'newCategory', '', 'text', 'maxlength="42"') +
+    '</div>'
   let extra = habit
     ? dayPicker +
       select('Режим', 'unit', units, x.unit) +
       input('Цель', 'goal', x.goal, 'number', 'step="any" min="0.001" max="100000000" required') +
-      `<details><summary>Оформление и категория</summary>${input('Своя единица', 'custom', x.custom)}${category}<div class="flex">${select('Значок', 'icon', symbols, x.icon)}${input('Цвет', 'color', x.color, 'color')}</div></details>`
+      `<details><summary>Категория, описание и оформление</summary>${area('Описание', 'description', x.description)}${input('Своя единица', 'custom', x.custom)}${category}<div class="flex">${select('Значок', 'icon', symbols, x.icon)}${input('Цвет', 'color', x.color, 'color')}</div></details>`
     : `<details ${x.repeat && x.repeat !== 'none' ? 'open' : ''}><summary>Описание, время и повтор</summary>${area('Описание', 'description', x.description)}${input('Время', 'time', x.time, 'time')}${category}${select('Приоритет', 'priority', { normal: 'Обычный', high: 'Высокий', low: 'Низкий' }, x.priority)}${select('Повторение', 'repeat', repeats, x.repeat)}<div id="customDays" ${x.repeat === 'custom' ? '' : 'hidden'}>${dayPicker}</div></details>`
   if (h.day && x.kind === 'task' && x.repeat !== 'none' && !mark(x, h.day) && scheduled(x, h.day)) {
     extra += `<details><summary>Перенести только ${short(h.day)}</summary>${fieldDate('moveTo', shift(h.day, 1), 'Новая дата')}${act('Перенести без изменения серии', 'reschedule')}</details>`
@@ -229,7 +233,7 @@ function track(h) {
     st = streak(x),
     m = mark(x, d),
     paused = x.rules.at(-1).paused
-  let out = `<div class="pad"><b>${esc(x.name)}</b><small>Серия · ${st.current} &nbsp; Рекорд · ${st.best} &nbsp; Выполнено · ${Math.round((st.hits * 100) / (st.total || 1))}%</small></div>`
+  let out = `<div class="pad"><b>${esc(x.name)}</b>${x.description ? `<div class="habitMemo">${esc(x.description)}</div>` : ''}<small>Серия · ${st.current} &nbsp; Рекорд · ${st.best} &nbsp; Выполнено · ${Math.round((st.hits * 100) / (st.total || 1))}%</small></div>`
   out += month(d, (v) => (done(x, v) ? 'hit' : mark(x, v) ? 'partial' : scheduled(x, v) ? 'plan' : ''))
   if ((scheduled(x, d) || m) && d <= today()) {
     out +=
@@ -549,6 +553,7 @@ async function organizerSubmit(form, f) {
   }
   if (habit) {
     Object.assign(data, {
+      description: textValue(f, 'description'),
       unit: f.get('unit'),
       goal: f.get('unit') === 'check' ? 1 : +f.get('goal'),
       custom: f.get('custom'),
@@ -564,6 +569,13 @@ async function organizerSubmit(form, f) {
       priority: f.get('priority'),
     })
   await Store.save(() => {
+    if (f.get('category') === 'add') {
+      const name = required(f, 'newCategory')
+      const existing = db.categories.findIndex((v) => v.toLowerCase() === name.toLowerCase())
+      data.category = existing < 0 ? db.categories.push(name) - 1 : existing
+    }
+    if (!Number.isInteger(data.category) || data.category < 0 || data.category >= db.categories.length)
+      throw Error('Выберите категорию')
     if (x) Object.assign(x, data)
     else db.items.push(data)
   })
