@@ -101,7 +101,7 @@ function frontLCD(code, s, info, cover) {
         c.fillRect(51 + i * 16, 609, 11, 15)
       }
     }
-    Art.words(c, 'ОСТАЛОСЬ ЗАДАЧ  ' + (info.total - info.done), 240, 671, 22, accent, 'Arial', 3)
+    Art.words(c, 'ОСТАЛОСЬ НА СЕГОДНЯ  ' + (info.total - info.done), 240, 671, 22, accent, 'Arial', 3)
     c.fillStyle = '#00000012'
     for (let y = 0; y < h; y += 4) c.fillRect(0, y, w, 1)
   })

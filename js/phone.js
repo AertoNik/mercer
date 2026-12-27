@@ -94,7 +94,7 @@ const Phone = (() => {
       c.fillRect(0, 0, w, h)
       if (boot) {
         Art.words(c, 'MERCER', 240, 346, 66, 'white', 'Georgia', 8)
-        Art.words(c, 'OS   2.1.1', 240, 425, 25, '#acd5e7', 'Arial', 8)
+        Art.words(c, 'OS   2.1.2', 240, 425, 25, '#acd5e7', 'Arial', 8)
         return
       }
       Art.words(c, 'MERCER     ·     ' + info.time, 240, 52, 30, accent, 'Arial', 3)

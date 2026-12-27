@@ -54,7 +54,7 @@ const tabs = (options, key, value) =>
 const split = (s, n) => `<div class="between"><span>${s}</span><b>${n}</b></div>`
 function toast(s, t = 2700) {
   clearTimeout(toastTimer)
-  $('#toast').classList.remove('smsNotice')
+  $('#toast').classList.remove('smsNotice', 'daySummary')
   $('#toast').textContent = s
   toastTimer = setTimeout(() => ($('#toast').textContent = ''), t)
 }
@@ -92,10 +92,24 @@ function fail(e) {
   Sound.play('error')
   toast(e.message || 'Ошибка сохранения', 5000)
 }
+function showToday() {
+  const v = coverInfo()
+  const line = (name, group) =>
+    `<div class="dayLine"><span>${name}</span><progress max="${group.total || 1}" value="${group.done}"></progress><b>${group.done} / ${group.total}</b></div>`
+  toast('', 4000)
+  const box = $('#toast')
+  box.classList.add('daySummary')
+  const caption = !v.total
+    ? 'План пуст'
+    : v.done === v.total
+      ? 'Всё выполнено'
+      : 'Осталось: ' + (v.total - v.done)
+  box.innerHTML = `<div class="smsHead"><b>Сегодня</b><time>${caption}</time></div>${line('Задачи', v.task)}${line('Привычки', v.habit)}`
+}
 function header() {
   let v = coverInfo()
   $('header').innerHTML =
-    `<span><i aria-hidden="true" class="signal"></i><b>MERCER</b></span><span>${Inbox.indicator()}✓ ${v.done}/${v.total}</span><span>${v.time}${db.settings.format === '12' ? (new Date().getHours() < 12 ? ' AM' : ' PM') : ''}<i class="battery" aria-hidden="true"></i></span>`
+    `<span><i aria-hidden="true" class="signal"></i><b>MERCER</b></span><span>${Inbox.indicator()}<button type="button" class="todayCount" data-a="showToday" aria-label="Сегодня выполнено ${v.done} из ${v.total}. Задачи и привычки" title="План на сегодня">✓ ${v.done}/${v.total}</button></span><span>${v.time}${db.settings.format === '12' ? (new Date().getHours() < 12 ? ' AM' : ' PM') : ''}<i class="battery" aria-hidden="true"></i></span>`
   Catalog.decorate(here().prefs || db.settings)
   document.body.classList.toggle('platinum', document.body.dataset.phone === 'platinum')
   document.body.classList.toggle('burgundy', db.settings.theme)
@@ -164,6 +178,7 @@ function highlight(n) {
 }
 async function dispatch(key) {
   let [a, b, c] = key.split(':')
+  if (a === 'showToday') return showToday()
   if (a === 'center') return dispatch(footerAction)
   if (a === 'first') {
     page.querySelector('button,summary,input,textarea,select')?.click()
@@ -232,6 +247,12 @@ page.onsubmit = (e) => {
 }
 page.oninput = (e) => {
   const h = here()
+  if (
+    h.id === 'edit' &&
+    h.kind === 'habit' &&
+    ['icon', 'color', 'name', 'unit', 'custom'].includes(e.target.name)
+  )
+    HabitIcons.preview(e.target.form)
   if (h.id === 'edit' && e.target.name === 'price') updatePayPreview(e.target)
   if (e.target.name === 'search') filterEntries(e.target.value)
   else if (h.id === 'write') saveText(e.target.form)

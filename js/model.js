@@ -153,9 +153,18 @@ const mark = (x, d) => db.marks[keyFor(x, d)]
 const done = (x, d) => !!mark(x, d)?.done
 const plan = (d, kind) =>
   db.items.filter((x) => (!kind || x.kind === kind) && (scheduled(x, d) || mark(x, d)))
+// Only today's schedule counts. History, overdue items and paused routines stay separate.
+const todayPlan = (d, kind) => db.items.filter((x) => (!kind || x.kind === kind) && scheduled(x, d))
 function coverInfo() {
-  let tasks = plan(today(), 'task'),
-    now = new Date()
+  const now = new Date(),
+    d = day(now)
+  const task = { done: 0, total: 0 },
+    habit = { done: 0, total: 0 }
+  for (const x of todayPlan(d)) {
+    const group = x.kind === 'task' ? task : habit
+    group.total++
+    if (done(x, d)) group.done++
+  }
   let text =
     db.settings.date === 'short'
       ? now.toLocaleDateString('ru', { weekday: 'short', day: 'numeric', month: 'short' })
@@ -163,8 +172,10 @@ function coverInfo() {
   return {
     date: text.replace(/\./g, db.settings.date === 'short' ? '' : '.'),
     time: clock(),
-    total: tasks.length,
-    done: tasks.filter((x) => done(x, today())).length,
+    task,
+    habit,
+    total: task.total + habit.total,
+    done: task.done + habit.done,
   }
 }
 function streak(x) {

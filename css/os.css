@@ -323,7 +323,8 @@ summary {
 .primary {
   border-color: var(--deep);
   color: white;
-  background: linear-gradient(#ffffff44, transparent 55%, #0001 56%), linear-gradient(var(--mid), var(--deep));
+  background:
+    linear-gradient(#ffffff44, transparent 55%, #0001 56%), linear-gradient(var(--mid), var(--deep));
   box-shadow: inset 0 1px #fff4;
 }
 .danger {
@@ -685,4 +686,138 @@ progress {
   #os header {
     display: none;
   }
+}
+
+/* Daily counters and handset pictograms */
+header .todayCount {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  white-space: nowrap;
+  margin: -6px -4px;
+  padding: 5px 6px;
+  background: linear-gradient(#fff2, #fff1 49%, #0001 51%, #0002);
+  border: 1px solid #fff4;
+  border-radius: 4px;
+}
+#toast.daySummary {
+  padding: 0 0 11px;
+  background: #f6f7f5;
+  color: #1b3046;
+  text-align: left;
+  overflow: hidden;
+  white-space: normal;
+  border-radius: 5px;
+  border: 1px solid #344c69;
+  text-shadow: none;
+}
+.dayLine {
+  display: grid;
+  grid-template-columns: 5.5em 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 12px 0;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.dayLine progress {
+  margin: 0;
+  width: 100%;
+  height: 12px;
+  min-width: 0;
+  accent-color: #38764e;
+}
+.habitArt {
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  vertical-align: middle;
+  filter: drop-shadow(0 1px 1px #15253742);
+}
+.classicArt {
+  font:
+    23px/32px Arial,
+    sans-serif;
+  text-align: center;
+}
+.row .content:has(> .habitArt) {
+  position: relative;
+  padding-left: 40px;
+}
+.row .content > .habitArt {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+}
+.habitHeading .habitArt {
+  margin-right: 8px;
+}
+.habitPick > summary {
+  padding: 7px 0;
+  font-size: 15px;
+}
+.habitAuto,
+.habitTint label {
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+}
+.habitAuto input {
+  width: 19px;
+  height: 19px;
+  min-height: 0;
+  box-shadow: none;
+  accent-color: var(--mid);
+}
+.habitTint input {
+  flex: 1;
+  padding: 3px 6px;
+}
+.habitChoices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid #84939f;
+  border-radius: 5px;
+  background: linear-gradient(#bdccd8, #ebeff2);
+  box-shadow: inset 0 1px 3px #24344842;
+}
+.habitChoices label {
+  position: relative;
+}
+.habitChoices input[type='radio'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.habitChoices input + span {
+  display: grid;
+  place-items: center;
+  height: 46px;
+  color: var(--habit-color);
+  border-radius: 5px;
+  background: linear-gradient(#fff, #f2f6fa 47%, #d9e1e8 51%, #f2f5f6);
+  border: 1px solid #8996a3;
+  box-shadow:
+    inset 0 0 1px 1px white,
+    0 1px 1px #101e3426;
+}
+.habitChoices input:checked + span {
+  background: linear-gradient(#fff8d3, #ffc15c);
+  border-color: #6d471a;
+  box-shadow:
+    inset 0 0 0 2px white,
+    0 0 0 1px #6d471a;
+}
+.habitChoices input:focus-visible + span {
+  outline: 2px solid #224477;
 }

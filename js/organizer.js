@@ -16,7 +16,6 @@ const units = {
   steps: 'Шаги',
   custom: 'Своё значение',
 }
-const symbols = ['◆', '✦', '◎', '△', '◒', '✚', '♢', '◈']
 const moods = ['Спокойное', 'Отличное', 'Хорошее', 'Усталость', 'Грусть', 'Тревога']
 const byId = (list, id) => list.find((x) => x.id === id)
 const textValue = (f, k) => String(f.get(k) ?? '').trim()
@@ -37,6 +36,14 @@ function daysField(days) {
     '</div>'
   )
 }
+const stepForms = new Intl.PluralRules('ru')
+function progressUnit(x) {
+  if (x.custom) return x.custom
+  if (x.unit === 'minutes') return 'мин'
+  if (x.unit === 'steps')
+    return { one: 'шаг', few: 'шага', many: 'шагов', other: 'шага' }[stepForms.select(x.goal)]
+  return x.unit === 'number' ? 'шт.' : units[x.unit]
+}
 function row(x, d, pay) {
   const m = mark(x, d),
     yes = m?.done,
@@ -48,13 +55,13 @@ function row(x, d, pay) {
     x.repeat && x.repeat !== 'none' ? repeats[x.repeat] : '',
   ].filter(Boolean)
   if (habit) {
-    if (x.unit !== 'check') sub.push((m?.value || 0) + ' / ' + x.goal + ' ' + (x.custom || units[x.unit]))
+    if (x.unit !== 'check') sub.push((m?.value || 0) + ' / ' + x.goal + ' ' + progressUnit(x))
     sub.push('Серия ' + streak(x).current)
   }
   if (!yes && x.price) sub.push('+' + money(payCents(x.price, pay.forDate(x, d))))
   if (yes) sub.push(money(m.amount))
-  let icon = habit ? `<span style="color:${x.color}">${symbols[x.icon]} </span>` : ''
-  return `<div class="row">${act('<i>' + (yes ? '✓' : '') + '</i>', 'tick:' + x.id + ':' + d, 'tick ' + (yes ? 'yes' : ''), 'aria-label="' + (yes ? 'Отменить' : 'Выполнить') + ' ' + esc(x.name) + '" ' + (d > today() ? 'disabled' : '') + ' aria-pressed="' + !!yes + '"')}${act(`<b class="${yes ? 'strike' : ''}">${icon}${esc(m?.name || x.name)}</b><small>${esc(sub.join(' · '))}</small>`, (habit ? 'track:' : 'edit:') + x.id + ':' + d, 'content')}</div>`
+  const icon = habit ? HabitIcons.image(x) : ''
+  return `<div class="row">${act('<i>' + (yes ? '✓' : '') + '</i>', 'tick:' + x.id + ':' + d, 'tick ' + (yes ? 'yes' : ''), 'aria-label="' + (yes ? 'Отменить' : 'Выполнить') + ' ' + esc(x.name) + '" ' + (d > today() ? 'disabled' : '') + ' aria-pressed="' + !!yes + '"')}${act(`${icon}<b class="${yes ? 'strike' : ''}">${esc(m?.name || x.name)}</b><small>${esc(sub.join(' · '))}</small>`, (habit ? 'track:' : 'edit:') + x.id + ':' + d, 'content')}</div>`
 }
 function listView(h) {
   const pay = payroll()
@@ -86,17 +93,15 @@ function listView(h) {
       .map((x) =>
         scheduled(x, t) || mark(x, t)
           ? row(x, t, pay)
-          : `<div class="row">${act(esc(x.name) + '<small>' + (x.rules.at(-1).paused ? 'Пауза' : 'Выходной') + '</small>', 'track:' + x.id + ':' + t, 'content')}</div>`,
+          : `<div class="row">${act(HabitIcons.image(x) + esc(x.name) + '<small>' + (x.rules.at(-1).paused ? 'Пауза' : 'Выходной') + '</small>', 'track:' + x.id + ':' + t, 'content')}</div>`,
       )
   } else {
-    let xs = plan(t, kind)
-      .filter((x) => !x.removed)
-      .sort(
-        (a, b) =>
-          Number(done(a, t)) - Number(done(b, t)) ||
-          Number(b.priority === 'high') - Number(a.priority === 'high') ||
-          (a.time || '').localeCompare(b.time || ''),
-      )
+    let xs = todayPlan(t, kind).sort(
+      (a, b) =>
+        Number(done(a, t)) - Number(done(b, t)) ||
+        Number(b.priority === 'high') - Number(a.priority === 'high') ||
+        (a.time || '').localeCompare(b.time || ''),
+    )
     rows = xs.map((x) => row(x, t, pay))
     if (!habit) {
       const overdue = db.items.filter(
@@ -166,7 +171,7 @@ function editView(h) {
     ? dayPicker +
       select('Режим', 'unit', units, x.unit) +
       input('Цель', 'goal', x.goal, 'number', 'step="any" min="0.001" max="100000000" required') +
-      `<details><summary>Категория, описание и оформление</summary>${area('Описание', 'description', x.description)}${input('Своя единица', 'custom', x.custom)}${category}<div class="flex">${select('Значок', 'icon', symbols, x.icon)}${input('Цвет', 'color', x.color, 'color')}</div></details>`
+      `<details><summary>Категория, описание и единица</summary>${area('Описание', 'description', x.description)}${input('Своя единица', 'custom', x.custom)}${category}</details>${HabitIcons.picker(x)}`
     : `<details ${x.repeat && x.repeat !== 'none' ? 'open' : ''}><summary>Описание, время и повтор</summary>${area('Описание', 'description', x.description)}${input('Время', 'time', x.time, 'time')}${category}${select('Приоритет', 'priority', { normal: 'Обычный', high: 'Высокий', low: 'Низкий' }, x.priority)}${select('Повторение', 'repeat', repeats, x.repeat)}<div id="customDays" ${x.repeat === 'custom' ? '' : 'hidden'}>${dayPicker}</div></details>`
   if (h.day && x.kind === 'task' && x.repeat !== 'none' && !mark(x, h.day) && scheduled(x, h.day)) {
     extra += `<details><summary>Перенести только ${short(h.day)}</summary>${fieldDate('moveTo', shift(h.day, 1), 'Новая дата')}${act('Перенести без изменения серии', 'reschedule')}</details>`
@@ -233,7 +238,7 @@ function track(h) {
     st = streak(x),
     m = mark(x, d),
     paused = x.rules.at(-1).paused
-  let out = `<div class="pad"><b>${esc(x.name)}</b>${x.description ? `<div class="habitMemo">${esc(x.description)}</div>` : ''}<small>Серия · ${st.current} &nbsp; Рекорд · ${st.best} &nbsp; Выполнено · ${Math.round((st.hits * 100) / (st.total || 1))}%</small></div>`
+  let out = `<div class="pad"><b class="habitHeading">${HabitIcons.image(x)}${esc(x.name)}</b>${x.description ? `<div class="habitMemo">${esc(x.description)}</div>` : ''}<small>Серия · ${st.current} &nbsp; Рекорд · ${st.best} &nbsp; Выполнено · ${Math.round((st.hits * 100) / (st.total || 1))}%</small></div>`
   out += month(d, (v) => (done(x, v) ? 'hit' : mark(x, v) ? 'partial' : scheduled(x, v) ? 'plan' : ''))
   if ((scheduled(x, d) || m) && d <= today()) {
     out +=

@@ -104,7 +104,7 @@ function validate(data) {
         (x.description === undefined || str(x.description)) &&
           has(units, x.unit) &&
           int(x.icon) &&
-          !!symbols[x.icon] &&
+          HabitIcons.valid(x.icon) &&
           str(x.custom) &&
           str(x.color) &&
           /^#[\da-f]{6}$/i.test(x.color),
@@ -366,7 +366,7 @@ function settingsView(h) {
         .map(([id, v]) => (id === 'sms' ? Inbox.button() : act(v + '  ›', 'go:' + id)))
         .join(
           '',
-        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.1.1 · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
+        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.1.2 · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
       'Профиль',
       'go:profile',
     )
