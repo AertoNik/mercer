@@ -687,3 +687,118 @@ body:not([data-wallpaper='plain']) #page.menu {
 .letter h3 {
   font-size: 20px;
 }
+
+/* Handset SMS: compact raster envelope, title strip, paper-coloured LCD. */
+#toast.smsNotice,
+.receipt.smsReceipt {
+  padding: 0;
+  border: 1px solid #172e41;
+  overflow: hidden;
+  border-radius: 4px;
+  background: linear-gradient(120deg, #fffcdf, #f6f3df 64%, #ebe9d4);
+  color: #112437;
+  font:
+    15px/1.32 Tahoma,
+    Arial,
+    sans-serif;
+  text-align: left;
+  text-shadow: none;
+  white-space: normal;
+}
+#toast.smsNotice {
+  width: min(84vw, 378px);
+  box-shadow:
+    0 0 0 1px #dbebf3,
+    0 1px 0 2px #152537,
+    3px 7px 15px #0513207a;
+}
+.smsHead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  color: #fff;
+  background: linear-gradient(#5b85a7, #29557d 49%, #103962 51%, #204f79);
+  box-shadow: inset 0 1px #c2dbef;
+  border-bottom: 1px solid #08233e;
+  text-shadow: 0 1px #122936;
+}
+.smsHead time {
+  margin-left: auto;
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.smsIcon {
+  width: 24px;
+  height: 18px;
+  flex: none;
+}
+.smsBody {
+  padding: 7px 12px 10px;
+  box-shadow: inset 0 0 0 2px #fff9;
+}
+.smsFrom {
+  font-size: 13px;
+  color: #42516a;
+  border-bottom: 1px dotted #909684;
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+}
+.smsFrom b {
+  margin-left: 6px;
+  font-size: 14px;
+  color: #142f51;
+}
+.smsText,
+.receipt.smsReceipt p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.receipt.smsReceipt {
+  margin: 9px 8px;
+  box-shadow: 1px 2px 2px #0002;
+}
+.smsReceipt .smsHead {
+  font-size: 13px;
+  gap: 5px;
+  padding: 5px 7px;
+}
+.smsReceipt .smsIcon {
+  width: 20px;
+  height: 15px;
+}
+.smsReceipt time {
+  font-size: 11px;
+}
+.receipt.smsReceipt p {
+  margin: 9px 11px;
+  font-size: 14px;
+}
+.rankTerms {
+  padding: 7px 0;
+  border-top: 1px solid #899bab60;
+}
+.rankTerms small {
+  display: block;
+}
+@media (max-width: 350px) {
+  .smsReceipt .smsHead {
+    font-size: 12px;
+  }
+  .smsReceipt time {
+    font-size: 10px;
+  }
+  .smsReceipt .smsIcon {
+    width: 16px;
+  }
+}
+@media (max-height: 480px) {
+  #toast.smsNotice {
+    bottom: 54px;
+    font-size: 13px;
+  }
+  .smsBody {
+    padding: 4px 9px;
+  }
+}

@@ -444,19 +444,26 @@ const Market = (() => {
           : ''),
     )
   }
+  function message(l) {
+    const operation = {
+      acquire: 'Покупка',
+      resale: 'Продажа',
+      lease: 'Аренда',
+      renew: 'Аренда продлена',
+      checkin: 'Возврат',
+      expired: 'Аренда завершена',
+    }
+    const amount =
+      l.amount === 0 ? 'Без списания' : (l.amount > 0 ? 'Зачислено ' : 'Списано ') + money(Math.abs(l.amount))
+    return operation[l.type] + ' · ' + l.title + '.\n' + amount + '.'
+  }
   function mail(h) {
     const xs = db.ledger.filter((l) => B.accepts(l.type)).reverse()
     screen(
       'Сообщения',
       alerts(B.read())
         .map((c) => link(D.byId.get(c.ref).name + ' · ' + alertText(c), 'offer:' + c.ref, 'alarm'))
-        .join('') +
-        results(
-          h,
-          xs,
-          (l) =>
-            `<article class="receipt"><b>${B.labels[l.type]} · ${stamp(l.date)}</b><p>${esc(l.title)}<br>${l.amount === 0 ? 'Без списания' : (l.amount > 0 ? 'Зачислено ' : 'Списано ') + money(Math.abs(l.amount))}</p></article>`,
-        ),
+        .join('') + results(h, xs, (l) => smsReceipt(l, 'MERCER Market', message(l))),
     )
   }
   const screens = {
@@ -544,13 +551,7 @@ const Market = (() => {
     h.scroll = 0
     render()
     Sound.play(op.amount > 0 ? 'credit' : 'sms')
-    toast(
-      'SMS · MERCER Market\n' +
-        B.labels[type] +
-        ' · ' +
-        x.name +
-        (op.amount ? '\n' + (op.amount > 0 ? '+' : '') + money(op.amount) : ''),
-    )
+    smsNotice('MERCER Market', message(op))
   }
   async function handle(a, b) {
     const h = here()

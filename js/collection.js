@@ -44,7 +44,7 @@ const Catalog = (() => {
     group === 'Телефоны'
       ? s.phone
       : Object.keys(goods).find((id) => goods[id][0] === group && s[id]) || defaults[group][0]
-  const interfaceFor = (phone, s) => s.interfaces?.[phone] === 'classic' ? 'executive' : phone
+  const interfaceFor = (phone, s) => (s.interfaces?.[phone] === 'classic' ? 'executive' : phone)
   function palette(phone, s) {
     if (s.theme) return ['#290b10', '#803441', '#ffb79d']
     if (s.forest) return ['#062224', '#246556', '#a4f4cc']
@@ -229,21 +229,15 @@ const Catalog = (() => {
       minute: '2-digit',
     })
   function sms(l) {
-    const text = phoneNames[l.ref]
-      ? 'Заказ оформлен. MERCER ' + l.title + ' теперь в вашей коллекции.'
-      : 'Покупка «' + l.title + '» добавлена в коллекцию.'
-    return text + ' Списано ' + money(-l.amount) + '.'
+    const product = (Object.hasOwn(phoneNames, l.ref) ? 'MERCER ' : '') + l.title
+    return 'Покупка: ' + product + '.\nСписано ' + money(-l.amount) + '. Товар в коллекции.'
   }
   function inbox() {
     const receipts = db.ledger.filter((l) => l.type === 'purchase').reverse()
     layout(
       'Сообщения',
-      receipts
-        .map(
-          (l) =>
-            `<article class="receipt"><b>MERCER Boutique</b><small>${stamps(l)}</small><p>${esc(sms(l))}</p></article>`,
-        )
-        .join('') || emptyMsg('Здесь появятся сообщения о покупках.'),
+      receipts.map((l) => smsReceipt(l, 'MERCER Boutique', sms(l))).join('') ||
+        emptyMsg('Здесь появятся сообщения о покупках.'),
       'В бутик',
       'back',
       'SMS',
@@ -327,5 +321,18 @@ const Catalog = (() => {
   }
   document.addEventListener('pointerout', relax)
   document.addEventListener('pointerup', relax)
-  return { card, view, handle, apply, decorate, environment, active, preview, catalogue, sms, palette, interfaceFor }
+  return {
+    card,
+    view,
+    handle,
+    apply,
+    decorate,
+    environment,
+    active,
+    preview,
+    catalogue,
+    sms,
+    palette,
+    interfaceFor,
+  }
 })()

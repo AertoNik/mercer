@@ -37,7 +37,7 @@ function daysField(days) {
     '</div>'
   )
 }
-function row(x, d) {
+function row(x, d, pay) {
   const m = mark(x, d),
     yes = m?.done,
     habit = x.kind === 'habit'
@@ -51,12 +51,13 @@ function row(x, d) {
     if (x.unit !== 'check') sub.push((m?.value || 0) + ' / ' + x.goal + ' ' + (x.custom || units[x.unit]))
     sub.push('Серия ' + streak(x).current)
   }
-  if (!yes && x.price) sub.push('+' + money(x.price))
+  if (!yes && x.price) sub.push('+' + money(payCents(x.price, pay.forDate(x, d))))
   if (yes) sub.push(money(m.amount))
   let icon = habit ? `<span style="color:${x.color}">${symbols[x.icon]} </span>` : ''
   return `<div class="row">${act('<i>' + (yes ? '✓' : '') + '</i>', 'tick:' + x.id + ':' + d, 'tick ' + (yes ? 'yes' : ''), 'aria-label="' + (yes ? 'Отменить' : 'Выполнить') + ' ' + esc(x.name) + '" ' + (d > today() ? 'disabled' : '') + ' aria-pressed="' + !!yes + '"')}${act(`<b class="${yes ? 'strike' : ''}">${icon}${esc(m?.name || x.name)}</b><small>${esc(sub.join(' · '))}</small>`, (habit ? 'track:' : 'edit:') + x.id + ':' + d, 'content')}</div>`
 }
 function listView(h) {
+  const pay = payroll()
   const habit = h.id === 'habit',
     kind = h.id,
     t = today()
@@ -70,21 +71,21 @@ function listView(h) {
     rows = Object.values(db.marks)
       .filter((m) => m.done && byId(db.items, m.id)?.kind === kind)
       .sort((a, b) => b.date.localeCompare(a.date))
-      .map((m) => row(byId(db.items, m.id), m.date))
+      .map((m) => row(byId(db.items, m.id), m.date, pay))
   } else if (h.tab === 'next') {
     let end = shift(t, 30)
-    for (let d of dates(shift(t, 1), end)) for (let x of plan(d, 'task')) rows.push(row(x, d))
+    for (let d of dates(shift(t, 1), end)) for (let x of plan(d, 'task')) rows.push(row(x, d, pay))
     for (let x of db.items
       .filter((x) => !x.removed && x.kind === 'task' && x.date > end)
       .sort((a, b) => a.date.localeCompare(b.date)))
-      rows.push(row(x, x.date))
+      rows.push(row(x, x.date, pay))
     body += title('Ближайшие 30 дней и более поздние задачи')
   } else if (h.tab === 'all') {
     rows = db.items
       .filter((x) => x.kind === kind && !x.removed)
       .map((x) =>
         scheduled(x, t) || mark(x, t)
-          ? row(x, t)
+          ? row(x, t, pay)
           : `<div class="row">${act(esc(x.name) + '<small>' + (x.rules.at(-1).paused ? 'Пауза' : 'Выходной') + '</small>', 'track:' + x.id + ':' + t, 'content')}</div>`,
       )
   } else {
@@ -96,12 +97,12 @@ function listView(h) {
           Number(b.priority === 'high') - Number(a.priority === 'high') ||
           (a.time || '').localeCompare(b.time || ''),
       )
-    rows = xs.map((x) => row(x, t))
+    rows = xs.map((x) => row(x, t, pay))
     if (!habit) {
       const overdue = db.items.filter(
         (x) => x.kind === 'task' && !x.removed && x.date < t && x.repeat === 'none' && !done(x, x.date),
       )
-      if (overdue.length) rows.push(title('Просроченные'), ...overdue.map((x) => row(x, x.date)))
+      if (overdue.length) rows.push(title('Просроченные'), ...overdue.map((x) => row(x, x.date, pay)))
     }
   }
   let add = habit ? 'Новая привычка' : 'Новая задача'
@@ -122,7 +123,16 @@ function listView(h) {
     short(t),
   )
 }
+function payPreview(base, rate) {
+  return 'Ставка ' + rateLabel(rate) + ' · за новое выполнение ' + money(payCents(base, rate))
+}
+function updatePayPreview(el) {
+  const label = page.querySelector('[data-pay]')
+  if (label)
+    label.textContent = el.value && el.validity.valid ? payPreview(cents(el.value), +label.dataset.pay) : ''
+}
 function editView(h) {
+  const { rate } = payroll()
   const x = byId(db.items, h.item) || {
     name: '',
     date: h.day || today(),
@@ -138,16 +148,15 @@ function editView(h) {
     input('Название', 'name', x.name, 'text', 'required maxlength="180" autocomplete="off"') +
     fieldDate('date', x.date, habit ? 'Дата начала' : 'Дата', locked ? 'readonly' : '') +
     input(
-      'Награда · виртуальные $',
+      'Базовая награда · виртуальные $',
       'price',
       x.price / 100,
       'number',
       'required step="0.01" min="0" max="10000000" inputmode="decimal"',
     ) +
-    `<div class="strip">${[25, 50, 100, 150, 250, 500].map((n) => act('$' + n, 'price:' + n, '', 'title="' + { 25: 'Минимальная', 50: 'Простая', 100: 'Обычная', 150: 'Средняя', 250: 'Сложная', 500: 'Очень сложная' }[n] + '"')).join('')}</div>`
+    `<small data-pay="${rate}">${payPreview(x.price, rate)}</small><div class="strip">${[25, 50, 100, 150, 250, 500].map((n) => act('$' + n, 'price:' + n, '', 'title="' + { 25: 'Минимальная', 50: 'Простая', 100: 'Обычная', 150: 'Средняя', 250: 'Сложная', 500: 'Очень сложная' }[n] + '"')).join('')}</div>`
   if (locked)
-    common +=
-      '<small>Сумма и дата прошлых выполнений сохранены. Чтобы перенести задачу, сначала отмените выполнение.</small>'
+    common += `<small>Прошлые выплаты сохраняются. При повторной отметке за тот же день действует прежняя ставка.${habit ? '' : ' Для переноса задачи отмените выполнение.'}</small>`
   let category = select('Категория', 'category', db.categories, x.category ?? 4)
   let extra = habit
     ? dayPicker +
@@ -190,23 +199,31 @@ function month(d, activity) {
   return out + '</div>'
 }
 function calendar(h) {
+  const pay = payroll()
   let d = (h.day ??= today()),
     xs = plan(d)
   let out = month(d, (v) => {
     let a = plan(v)
-    return a.length ? (a.every((x) => done(x, v)) ? 'hit' : a.some((x) => done(x, v)) ? 'partial' : 'plan') : ''
+    return a.length
+      ? a.every((x) => done(x, v))
+        ? 'hit'
+        : a.some((x) => done(x, v))
+          ? 'partial'
+          : 'plan'
+      : ''
   })
   out += `<div class="pad"><div class="flex">${fieldDate('jump', d, '')}${act('Сегодня', 'day:' + today())}</div>${split('Заработок за день', money(income(d, d)))}${Market.calendar(d)}</div>`
   for (let kind of ['task', 'habit']) {
     let items = xs.filter((x) => x.kind === kind)
     out +=
       title((kind === 'task' ? 'Задачи' : 'Привычки') + ' · ' + items.length) +
-      items.map((x) => row(x, d)).join('')
+      items.map((x) => row(x, d, pay)).join('')
   }
   out += `<div class="pad">${act('＋ Задача на ' + short(d), 'new:task:' + d, 'btn primary')}</div>`
   layout('Календарь', out, 'Добавить', 'new:task:' + d)
 }
 function track(h) {
+  const pay = payroll()
   const x = byId(db.items, h.item),
     d = h.day,
     st = streak(x),
@@ -217,8 +234,8 @@ function track(h) {
   if ((scheduled(x, d) || m) && d <= today()) {
     out +=
       x.unit === 'check'
-        ? row(x, d)
-        : `<form>${input(short(d) + ' · ' + esc(x.custom || units[x.unit]) + ' / ' + x.goal, 'value', m?.value || 0, 'number', 'min="0" max="1000000000" step="any" required')}<button class="btn primary">Записать</button></form>`
+        ? row(x, d, pay)
+        : `<form><small>${m?.done ? 'Начислено ' + money(m.amount) : 'За выполнение +' + money(payCents(x.price, pay.forDate(x, d)))}</small>${input(short(d) + ' · ' + esc(x.custom || units[x.unit]) + ' / ' + x.goal, 'value', m?.value || 0, 'number', 'min="0" max="1000000000" step="any" required')}<button class="btn primary">Записать</button></form>`
   } else out += emptyMsg(scheduled(x, d) ? 'Запланировано' : 'Нет плана на этот день')
   out += `<div class="pad"><div class="flex">${act('Изменить', 'edit:' + x.id)}${act(paused ? 'Возобновить' : 'Пауза', 'pause:' + x.id)}</div><small>Синим отмечен план, зелёным выполнение, жёлтым частичный результат.</small></div>`
   layout('История привычки', out, 'Сегодня', 'day:' + today())
@@ -244,7 +261,16 @@ function filterEntries(q) {
   let count = 0
   for (let el of page.querySelectorAll('[data-entry]')) {
     let x = byId(here().id === 'diary' ? db.diary : db.notes, el.dataset.entry)
-    el.hidden = ![x.title, x.body, x.date, x.mood, x.good, x.improve, x.tomorrow, ...x.list.map((l) => l.text)]
+    el.hidden = ![
+      x.title,
+      x.body,
+      x.date,
+      x.mood,
+      x.good,
+      x.improve,
+      x.tomorrow,
+      ...x.list.map((l) => l.text),
+    ]
       .join(' ')
       .toLowerCase()
       .includes(q.toLowerCase())
@@ -363,12 +389,18 @@ async function toggle(x, d, value) {
   Sound.play(yes ? x.kind : 'back')
   if (yes && !prev?.done) {
     setTimeout(() => Sound.play(notice ? 'promotion' : 'credit'), 145)
-    toast(
-      notice ||
-        `MERCER PRIVATE BANK\n+${money(x.price)} · ${x.name.slice(0, 55)}\nБаланс ${money(totals().balance)}`,
+    const earned = mark(x, d).amount
+    if (notice) smsNotice('MERCER HR', notice)
+    else
+      smsNotice(
+        'MERCER Bank',
+        'Зачислено +' + money(earned) + '. ' + x.name.slice(0, 45) + '\nБаланс ' + money(totals().balance),
+      )
+  } else if (prev?.done && !yes)
+    smsNotice(
+      'MERCER Bank',
+      'Отмена начисления ' + money(prev.amount) + '.\nБаланс ' + money(totals().balance),
     )
-  } else if (prev?.done)
-    toast('Начисление отменено · ' + money(-prev.amount) + '\nБаланс ' + money(totals().balance))
   if (notice && !db.settings.reduce)
     $('#toast').animate?.(
       [
@@ -413,6 +445,7 @@ async function organizerAction(a, b, c) {
       break
     case 'price':
       page.querySelector('[name=price]').value = b
+      updatePayPreview(page.querySelector('[name=price]'))
       break
     case 'day':
       h.day = b
@@ -525,7 +558,11 @@ async function organizerSubmit(form, f) {
     })
     if (x) setRule(data, x.rules.at(-1).paused)
   } else
-    Object.assign(data, { description: f.get('description'), time: f.get('time'), priority: f.get('priority') })
+    Object.assign(data, {
+      description: f.get('description'),
+      time: f.get('time'),
+      priority: f.get('priority'),
+    })
   await Store.save(() => {
     if (x) Object.assign(x, data)
     else db.items.push(data)

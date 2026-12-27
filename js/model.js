@@ -38,17 +38,18 @@ const phoneNames = {
   revolve: 'Revolve X2',
   titanium: 'Titanium T9',
 }
+// Title, translation, career USD, active days, rate in tenths, one-time bonus USD.
 const ranks = [
-  ['Intern', 'Стажёр', 0, 0],
-  ['Assistant', 'Ассистент', 5000, 5],
-  ['Junior Analyst', 'Младший аналитик', 15000, 12],
-  ['Analyst', 'Аналитик', 35000, 25],
-  ['Senior Analyst', 'Старший аналитик', 75000, 45],
-  ['Manager', 'Менеджер', 150000, 75],
-  ['Director', 'Директор', 300000, 120],
-  ['Vice President', 'Вице-президент', 500000, 180],
-  ['President', 'Президент компании', 1000000, 250],
-  ['Chief Executive Officer', 'Генеральный директор', 2500000, 365],
+  ['Intern', 'Стажёр', 0, 0, 10, 0],
+  ['Assistant', 'Ассистент', 2000, 20, 12, 250],
+  ['Junior Analyst', 'Младший аналитик', 6500, 55, 15, 500],
+  ['Analyst', 'Аналитик', 15000, 110, 20, 1000],
+  ['Senior Analyst', 'Старший аналитик', 32000, 190, 25, 2000],
+  ['Manager', 'Менеджер', 60000, 300, 30, 3500],
+  ['Director', 'Директор', 108000, 450, 40, 5000],
+  ['Vice President', 'Вице-президент', 185000, 630, 50, 7500],
+  ['President', 'Президент компании', 300000, 850, 70, 12500],
+  ['Chief Executive Officer', 'Генеральный директор', 480000, 1100, 100, 25000],
 ]
 const goods = {
   executive: ['Телефоны', phoneNames.executive, 0],
@@ -150,7 +151,8 @@ function scheduled(x, d) {
 const keyFor = (x, d) => x.id + '_' + d
 const mark = (x, d) => db.marks[keyFor(x, d)]
 const done = (x, d) => !!mark(x, d)?.done
-const plan = (d, kind) => db.items.filter((x) => (!kind || x.kind === kind) && (scheduled(x, d) || mark(x, d)))
+const plan = (d, kind) =>
+  db.items.filter((x) => (!kind || x.kind === kind) && (scheduled(x, d) || mark(x, d)))
 function coverInfo() {
   let tasks = plan(today(), 'task'),
     now = new Date()
@@ -207,31 +209,58 @@ function totals(data = db) {
 }
 function income(d = '', to = '9999') {
   return db.ledger.reduce(
-    (n, l) => n + (['task','habit','undo','promotion'].includes(l.type) && l.date >= d && l.date <= to ? l.amount : 0),
+    (n, l) =>
+      n +
+      (['task', 'habit', 'undo', 'promotion'].includes(l.type) && l.date >= d && l.date <= to ? l.amount : 0),
     0,
   )
 }
 function post(type, amount, title, ref, d = today()) {
   db.ledger.push({ type, amount, title, ref, id: uid(), date: d, time: new Date().toISOString() })
 }
-function threshold(i) {
-  return [
-    Math.round(ranks[i][2] * db.settings.difficulty) * 100,
-    Math.ceil(ranks[i][3] * db.settings.difficulty),
-  ]
+// Always calculate from base cents. A repeat after undo retains its original rate.
+const payCents = (base, rate10) => Math.round((base * rate10) / 10)
+const rateLabel = (rate10) => '×' + String(rate10 / 10).replace('.', ',')
+const rankBonus = (level) => ranks[level][5] * 100
+function payroll() {
+  const original = new Map()
+  let level = 0
+  for (const l of db.ledger) {
+    if (l.type === 'promotion') level++
+    if (l.type === 'task' || l.type === 'habit') original.set(l.ref, l.rate10 ?? 10)
+  }
+  const rate = ranks[level][4]
+  return { rate, forDate: (x, d) => original.get(keyFor(x, d)) ?? rate }
+}
+function threshold(i, difficulty = db.settings.difficulty) {
+  return [Math.round(ranks[i][2] * difficulty) * 100, Math.ceil(ranks[i][3] * difficulty)]
 }
 function promote() {
   let { level, count, salary } = totals(),
-    notice = ''
+    bonus = 0,
+    advanced = 0
   while (level < ranks.length - 1) {
     let [cash, days] = threshold(level + 1)
     if (salary < cash || count < days) break
     level++
-    let amount = level * 50000
+    const amount = rankBonus(level)
+    bonus += amount
+    advanced++
     post('promotion', amount, ranks[level][0], 'rank' + level)
-    notice = 'Повышение · ' + ranks[level][1] + '\nПремия +' + money(amount) + '\nПисьмо в разделе «Карьера»'
+    db.ledger.at(-1).scale = db.settings.difficulty
   }
-  return notice
+  if (!advanced) return ''
+  return (
+    'Новая должность — ' +
+    ranks[level][1] +
+    '. Ставка ' +
+    rateLabel(ranks[level][4]) +
+    '.\n' +
+    (advanced === 1 ? 'Премия' : 'Премии') +
+    ' +' +
+    money(bonus) +
+    '. Письмо в «Карьере».'
+  )
 }
 function record(x, d, value) {
   let k = keyFor(x, d),
@@ -239,8 +268,14 @@ function record(x, d, value) {
     yes = value >= x.goal
   if (d > today() || (!scheduled(x, d) && !prev)) throw Error('Отметка недоступна для этой даты')
   if (prev?.done && value > 0 && value === prev.value) return ''
-  const reward = prev?.done ? prev.amount : x.price
-  if (!!prev?.done !== yes) post(yes ? x.kind : 'undo', yes ? reward : -reward, x.name, k, d)
+  let reward = prev?.amount ?? 0
+  const completed = yes && !prev?.done
+  if (completed) {
+    const rate10 = payroll().forDate(x, d)
+    reward = payCents(x.price, rate10)
+    post(x.kind, reward, x.name, k, d)
+    Object.assign(db.ledger.at(-1), { base: x.price, rate10 })
+  } else if (prev?.done && !yes) post('undo', -reward, x.name, k, d)
   if (value > 0)
     db.marks[k] = {
       date: d,
@@ -252,7 +287,7 @@ function record(x, d, value) {
       name: x.name,
     }
   else delete db.marks[k]
-  return promote()
+  return completed ? promote() : ''
 }
 const owns = (id, s = db) => id === 'executive' || s.ledger.some((l) => l.type === 'purchase' && l.ref === id)
 function buy(id, personal = false) {

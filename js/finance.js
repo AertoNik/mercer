@@ -6,7 +6,7 @@ function transactions(items) {
       .reverse()
       .map(
         (l) =>
-          `<div class="row"><div class="content">${esc(l.title)}<small>${esc({ task: 'Задача', habit: 'Привычка', promotion: 'Повышение', purchase: 'Покупка', reward: 'Награда', undo: 'Отмена', ...MarketBook.labels }[l.type])} · ${l.date}</small></div><b class="${l.amount > 0 ? 'gain' : 'danger'}">${l.amount > 0 ? '+' : ''}${money(l.amount)}</b></div>`,
+          `<div class="row"><div class="content">${esc(l.title)}<small>${esc({ task: 'Задача', habit: 'Привычка', promotion: 'Повышение', purchase: 'Покупка', reward: 'Награда', undo: 'Отмена', ...MarketBook.labels }[l.type])} · ${l.date}${l.rate10 > 10 ? ' · ' + money(l.base) + ' ' + rateLabel(l.rate10) : ''}</small></div><b class="${l.amount > 0 ? 'gain' : 'danger'}">${l.amount > 0 ? '+' : ''}${money(l.amount)}</b></div>`,
       )
       .join('') || emptyMsg('Здесь появятся операции.')
   )
@@ -32,7 +32,7 @@ function career() {
   let { level, count, salary } = totals()
   layout(
     'Карьера',
-    `<div class="pad">${Market.businessCard(level)}<h3>${ranks[level][1]}</h3>${split('Карьерный заработок', money(salary))}${split('Активные дни', count)}${progress()}${act('Письма от MERCER', 'go:letters')}<details><summary>Должности и условия</summary>${ranks.map((r, i) => split(r[1], money(threshold(i)[0]) + ' · ' + threshold(i)[1] + ' дн.')).join('')}</details></div>${title('Повышения')}${transactions(db.ledger.filter((l) => l.type === 'promotion'))}`,
+    `<div class="pad">${Market.businessCard(level)}<h3>${ranks[level][1]}</h3>${split('Ставка зарплаты', rateLabel(ranks[level][4]))}${split('Карьерный заработок', money(salary))}${split('Активные дни', count)}${progress()}${act('Письма от MERCER', 'go:letters')}<details><summary>Должности и условия</summary><small>Для повышения нужны и зарплата, и активные дни. Премии и покупки на прогресс не влияют.</small>${ranks.map((r, i) => `<div class="rankTerms">${split(r[1], rateLabel(r[4]))}<small>${i ? money(threshold(i)[0]) + ' · ' + threshold(i)[1] + ' дн. · премия ' + money(rankBonus(i)) : 'Начальная должность'}</small></div>`).join('')}</details></div>${title('Повышения')}${transactions(db.ledger.filter((l) => l.type === 'promotion'))}`,
     'Профиль',
     'go:profile',
     pad(level + 1) + ' / 10',
@@ -42,7 +42,10 @@ function career() {
   card.onpointermove = (e) => {
     if (db.settings.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const r = card.getBoundingClientRect()
-    foil?.setAttribute('gradientTransform', 'translate(' + (250 * ((e.clientX-r.left)/r.width-.5)) + ' 0)')
+    foil?.setAttribute(
+      'gradientTransform',
+      'translate(' + 250 * ((e.clientX - r.left) / r.width - 0.5) + ' 0)',
+    )
     card.style.transform = `perspective(600px) rotateX(${6 - (12 * (e.clientY - r.top)) / r.height}deg) rotateY(${(10 * (e.clientX - r.left)) / r.width - 5}deg)`
   }
   card.onpointerleave = () => {
@@ -228,7 +231,7 @@ function financeView(h) {
   return true
 }
 async function financeAction(a, b) {
-  if(await Market.handle(a,b))return true
+  if (await Market.handle(a, b)) return true
   switch (a) {
     case 'preview':
       Catalog.preview(b)
@@ -243,9 +246,13 @@ async function financeAction(a, b) {
         await Store.save(() => buy(b, custom))
         if (custom) Sound.play('debit')
         refresh()
-        if (custom) toast('Списано ' + money(price))
+        if (custom)
+          smsNotice(
+            'MERCER Bank',
+            'Списано ' + money(price) + '. ' + r.name.slice(0, 40) + '\nБаланс ' + money(totals().balance),
+          )
         else {
-          toast('SMS  ·  MERCER BOUTIQUE\n' + Catalog.sms(db.ledger.at(-1)), 3200)
+          smsNotice('MERCER Boutique', Catalog.sms(db.ledger.at(-1)))
           Sound.play(phoneNames[b] ? 'purchase' : 'sms')
         }
       }

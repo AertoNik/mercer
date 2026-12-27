@@ -54,9 +54,39 @@ const tabs = (options, key, value) =>
 const split = (s, n) => `<div class="between"><span>${s}</span><b>${n}</b></div>`
 function toast(s, t = 2700) {
   clearTimeout(toastTimer)
+  $('#toast').classList.remove('smsNotice')
   $('#toast').textContent = s
   toastTimer = setTimeout(() => ($('#toast').textContent = ''), t)
 }
+// Simulated SMS. Stored messages are rendered from their original transactions.
+const envelope = `<svg class="smsIcon" viewBox="0 0 24 18" aria-hidden="true" shape-rendering="crispEdges">
+<path fill="#122234" d="M0 1H24V18H0Z"/><path fill="#e9a537" d="M1 2H23V17H1Z"/>
+<path fill="#ffdf83" d="M1 3L12 11L23 3V16H1Z"/><path fill="#fff4be" d="M1 2H23L12 11Z"/>
+<path fill="none" stroke="#8b5517" d="M1 3L12 11L23 3M1 16L9 9M15 9L23 16"/>
+<path stroke="#fffdea" d="M1 2H23"/></svg>`
+function smsNotice(sender, message) {
+  const now = new Date()
+  toast('', 3800)
+  const box = $('#toast')
+  box.classList.add('smsNotice')
+  box.innerHTML = `<div class="smsHead">${envelope}<b>Новое SMS</b><time>${pad(now.getHours())}:${pad(now.getMinutes())}</time></div>
+    <div class="smsBody"><div class="smsFrom">От кого <b>${esc(sender)}</b></div><div class="smsText">${esc(message)}</div></div>`
+}
+function smsReceipt(l, sender, message) {
+  const d = new Date(l.time)
+  const stamp =
+    pad(d.getDate()) +
+    '.' +
+    pad(d.getMonth() + 1) +
+    '.' +
+    pad(d.getFullYear()) +
+    ' ' +
+    pad(d.getHours()) +
+    ':' +
+    pad(d.getMinutes())
+  return `<article class="receipt smsReceipt"><div class="smsHead">${envelope}<b>${esc(sender)}</b><time>${stamp}</time></div><p>${esc(message)}</p></article>`
+}
+
 function fail(e) {
   if (!(e instanceof Error) || e instanceof TypeError) console.error(e)
   Sound.play('error')
@@ -201,6 +231,7 @@ page.onsubmit = (e) => {
 }
 page.oninput = (e) => {
   const h = here()
+  if (h.id === 'edit' && e.target.name === 'price') updatePayPreview(e.target)
   if (e.target.name === 'search') filterEntries(e.target.value)
   else if (h.id === 'write') saveText(e.target.form)
   if (e.target.name === 'repeat') $('#customDays').hidden = e.target.value !== 'custom'
@@ -219,7 +250,8 @@ page.onchange = (e) => {
   }
 }
 document.addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea,[contenteditable]')) return
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea,[contenteditable]'))
+    return
   const k = e.key
   if (Phone.view !== 'focus') {
     if (Phone.testing && e.target.closest('nav')) return
@@ -296,8 +328,17 @@ async function boot() {
       Phone.paint()
       header()
       if (today() !== d) {
-        try { await MarketBook.sync() } catch(e) { fail(e); return }
-        if (['task', 'habit', 'home', 'bank', 'stats', 'calendar'].includes(here().id) || Market.isPage(here())) refresh()
+        try {
+          await MarketBook.sync()
+        } catch (e) {
+          fail(e)
+          return
+        }
+        if (
+          ['task', 'habit', 'home', 'bank', 'stats', 'calendar'].includes(here().id) ||
+          Market.isPage(here())
+        )
+          refresh()
       }
       d = today()
     }

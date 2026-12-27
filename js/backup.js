@@ -68,9 +68,13 @@ function validate(data) {
       [settings.mechanics, settings.volume, settings.signals].every((v) => int(v) && v >= 0 && v <= 100),
   )
   if (settings.interfaces !== undefined)
-    check(obj(settings.interfaces) && !arr(settings.interfaces) &&
-      Object.entries(settings.interfaces).every(([id, mode]) =>
-        has(phoneNames, id) && ['classic', 'native'].includes(mode)))
+    check(
+      obj(settings.interfaces) &&
+        !arr(settings.interfaces) &&
+        Object.entries(settings.interfaces).every(
+          ([id, mode]) => has(phoneNames, id) && ['classic', 'native'].includes(mode),
+        ),
+    )
   const seen = new Set(),
     refs = new Map(),
     items = new Map(),
@@ -110,7 +114,9 @@ function validate(data) {
           x.rules.every((r) => obj(r) && validDay(r.from) && days(r.days) && bool(r.paused)),
       )
     } else
-      check(str(x.description) && str(x.time) && ['high', 'normal', 'low'].includes(x.priority) && x.goal === 1)
+      check(
+        str(x.description) && str(x.time) && ['high', 'normal', 'low'].includes(x.priority) && x.goal === 1,
+      )
   }
   for (let x of [...data.notes, ...data.diary]) {
     check(
@@ -129,17 +135,36 @@ function validate(data) {
   for (let x of data.rewards) check(str(x.name) && cash(x.price))
   const market = MarketBook.blank()
   if (data.favorites !== undefined)
-    check(arr(data.favorites) && new Set(data.favorites).size===data.favorites.length &&
-      data.favorites.every(id=>MarketData.byId.has(id)))
+    check(
+      arr(data.favorites) &&
+        new Set(data.favorites).size === data.favorites.length &&
+        data.favorites.every((id) => MarketData.byId.has(id)),
+    )
+  // Replay eligibility at the moment of each payment, including pre-2.1 history.
+  const rates = new Map(),
+    activeDates = new Map()
   let level = 0,
+    salary = 0,
+    currentPlan = false,
     balance = 0
   for (let l of data.ledger) {
     check(str(l.title) && str(l.time) && num(Date.parse(l.time)) && int(l.amount) && str(l.ref))
     if (MarketBook.accepts(l.type)) {
-      try { MarketBook.apply(market,l,balance,true) } catch { check(false) }
+      try {
+        MarketBook.apply(market, l, balance, true)
+      } catch {
+        check(false)
+      }
     } else if (l.type === 'promotion') {
       level++
-      check(level < ranks.length && l.ref === 'rank' + level && l.amount === level * 50000)
+      check(level < ranks.length && l.ref === 'rank' + level)
+      if (l.scale === undefined) check(!currentPlan && l.amount === level * 50000)
+      else {
+        currentPlan = true
+        check([0.5, 1, 2].includes(l.scale) && l.amount === rankBonus(level))
+        const [cost, active] = threshold(level, l.scale)
+        check(salary >= cost && activeDates.size >= active)
+      }
     } else if (l.type === 'purchase') {
       check(
         has(goods, l.ref) &&
@@ -157,10 +182,23 @@ function validate(data) {
       if (l.type === 'undo') {
         check(refs.get(l.ref) === -l.amount)
         refs.delete(l.ref)
+        const left = activeDates.get(l.date) - 1
+        if (left) activeDates.set(l.date, left)
+        else activeDates.delete(l.date)
       } else {
-        check(items.get(id).kind === l.type && cash(l.amount) && !refs.has(l.ref))
+        check(items.get(id).kind === l.type && !refs.has(l.ref))
+        if (l.base === undefined && l.rate10 === undefined) check(!currentPlan && cash(l.amount))
+        else {
+          currentPlan = true
+          check(cash(l.base) && l.rate10 === (rates.get(l.ref) ?? ranks[level][4]))
+          check(l.amount === payCents(l.base, l.rate10))
+        }
+        rates.set(l.ref, l.rate10 ?? 10)
+        activeDates.set(l.date, (activeDates.get(l.date) || 0) + 1)
         refs.set(l.ref, l.amount)
       }
+      salary += l.amount
+      check(int(salary))
     }
     balance += l.amount
     check(int(balance))
@@ -176,7 +214,8 @@ function validate(data) {
         bool(m.done) &&
         num(m.value) &&
         m.value > 0 &&
-        cash(m.amount),
+        int(m.amount) &&
+        m.amount >= 0,
     )
     if (m.done) {
       check(refs.get(key) === m.amount)
@@ -231,7 +270,11 @@ async function unpack(input, password) {
     let obj = JSON.parse(input)
     if (obj.format === 'MERCER-AES-1') {
       let key = await cryptKey(password, from64(obj.salt))
-      let bytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: from64(obj.iv) }, key, from64(obj.payload))
+      let bytes = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: from64(obj.iv) },
+        key,
+        from64(obj.payload),
+      )
       obj = JSON.parse(decoder.decode(bytes))
     }
     return validate(obj)
@@ -281,12 +324,13 @@ function fileExport(str) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
 function previewSave(data) {
-  const v = totals(data), book = MarketBook.read(data)
-  const expiring = [...book.active.values()].filter(c=>today()>=c.until)
-  const refunds = expiring.reduce((sum,c)=>sum+c.deposit,0)
+  const v = totals(data),
+    book = MarketBook.read(data)
+  const expiring = [...book.active.values()].filter((c) => today() >= c.until)
+  const refunds = expiring.reduce((sum, c) => sum + c.deposit, 0)
   go('restore', {
     data,
-    summary: `<div class="pad"><h3>Проверка копии</h3>${split('Задачи', data.items.filter((x) => x.kind === 'task' && !x.removed).length)}${split('Привычки', data.items.filter((x) => x.kind === 'habit' && !x.removed).length)}${split('Заметки и дневник', data.notes.length + data.diary.length)}${split('Баланс', money(v.balance+refunds))}${split('Должность', ranks[v.level][1])}${book.owned.size?split('Имущество',book.owned.size):''}${book.active.size?split('Действующие договоры',book.active.size-expiring.length):''}${expiring.length?'<p>При восстановлении закроются истёкшие договоры ('+expiring.length+'). Возврат залогов учтён в балансе.</p>':''}<p>Восстановление полностью заменит текущие записи. Перед заменой сохраните их в отдельный файл.</p>${act('Скачать текущие данные', 'export')}${act('Заменить данные', 'replace', 'btn danger')}</div>`,
+    summary: `<div class="pad"><h3>Проверка копии</h3>${split('Задачи', data.items.filter((x) => x.kind === 'task' && !x.removed).length)}${split('Привычки', data.items.filter((x) => x.kind === 'habit' && !x.removed).length)}${split('Заметки и дневник', data.notes.length + data.diary.length)}${split('Баланс', money(v.balance + refunds))}${split('Должность', ranks[v.level][1])}${book.owned.size ? split('Имущество', book.owned.size) : ''}${book.active.size ? split('Действующие договоры', book.active.size - expiring.length) : ''}${expiring.length ? '<p>При восстановлении закроются истёкшие договоры (' + expiring.length + '). Возврат залогов учтён в балансе.</p>' : ''}<p>Восстановление полностью заменит текущие записи. Перед заменой сохраните их в отдельный файл.</p>${act('Скачать текущие данные', 'export')}${act('Заменить данные', 'replace', 'btn danger')}</div>`,
   })
 }
 function storageView() {
@@ -312,7 +356,7 @@ function settingsView(h) {
         .map(([id, v]) => act(v + '  ›', 'go:' + id))
         .join(
           '',
-        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.0 · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
+        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.1 · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
       'Профиль',
       'go:profile',
     )
@@ -375,17 +419,30 @@ function settingsView(h) {
     out =
       check('Без звука', 'mute', s.mute) +
       select('Звуковой профиль', 'profile', { auto: 'Модель телефона', ...phoneNames }, s.profile)
-    for (let [k, v] of Object.entries({ volume: 'Общая громкость', mechanics: 'Механика', signals: 'Сигналы' }))
+    for (let [k, v] of Object.entries({
+      volume: 'Общая громкость',
+      mechanics: 'Механика',
+      signals: 'Сигналы',
+    }))
       out += input(v, k, s[k], 'range', 'min="0" max="100"')
     if (navigator.vibrate) out += check('Вибрация', 'vibration', s.vibration)
     out += act('Прослушать', 'listen')
   }
-  layout(name, '<form>' + out + '<button class="btn primary">Сохранить</button></form>', 'Сохранить', 'submit')
+  layout(
+    name,
+    '<form>' + out + '<button class="btn primary">Сохранить</button></form>',
+    'Сохранить',
+    'submit',
+  )
   if (h.id === 'phone') {
     const { phone, interfaceMode } = page.querySelector('form').elements
     const draft = { ...s.interfaces }
-    interfaceMode.onchange = () => { draft[phone.value] = interfaceMode.value }
-    phone.onchange = () => { interfaceMode.value = draft[phone.value] || 'native' }
+    interfaceMode.onchange = () => {
+      draft[phone.value] = interfaceMode.value
+    }
+    phone.onchange = () => {
+      interfaceMode.value = draft[phone.value] || 'native'
+    }
   }
 }
 const pass = () => page.querySelector('[name=password]')?.value || ''
@@ -491,11 +548,13 @@ function valuesFrom(form) {
 async function settingsSubmit(form) {
   let settings = valuesFrom(form)
   const msg = await Store.save(() => {
+    const previous = db.settings.difficulty
     Object.assign(db.settings, settings)
-    return promote()
+    return previous !== db.settings.difficulty ? promote() : ''
   })
   if (here().id === 'phone') rephone()
   Sound.play(msg ? 'promotion' : 'save')
   back()
-  toast(msg || 'Настройки сохранены')
+  if (msg) smsNotice('MERCER HR', msg)
+  else toast('Настройки сохранены')
 }
