@@ -91,7 +91,7 @@
 }
 .depart {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1.45fr 1fr;
   border-bottom: 1px solid #6e7f95;
   padding: 7px;
   gap: 6px;
@@ -107,6 +107,11 @@
   min-height: 44px;
   box-shadow: inset 0 1px #ffffffaa;
   text-shadow: 0 1px #142948;
+}
+.depart button {
+  min-width: 0;
+  padding: 3px 1px;
+  font-size: clamp(13px, 3.9vw, 15px);
 }
 .depart button:first-child {
   background: linear-gradient(#ffe6a5, #ffc356 48%, #ed9c24 51%, #ffc85c);
@@ -199,6 +204,27 @@
   background: linear-gradient(#fff9d9, #ffe1a8);
   font-size: 14px;
   border-color: #cfad69;
+}
+.wpMileage {
+  align-self: flex-start;
+  padding: 4px 8px;
+  border-radius: 3px;
+  color: #152c41;
+  font: bold 14px Tahoma, sans-serif;
+  background: linear-gradient(#fdfdf3, #cedac9);
+  border: 1px solid #a0b09d;
+  box-shadow: inset 0 1px 2px #24351e25;
+}
+.wpService {
+  background: linear-gradient(#fffbed,#fbf0cd);
+  padding: 8px 10px;
+  border: 1px solid #cfb883;
+  border-left: 4px solid #c68a1a;
+  color: #5e4215;
+}
+.wpService small {
+  display: block;
+  margin-top: 3px;
 }
 .wpSort {
   background: #dee6f0;

@@ -1,6 +1,6 @@
 'use strict'
 const prefix = 'mercer-' + self.registration.scope + '-'
-const cacheName = prefix + '2.1.3'
+const cacheName = prefix + '2.2'
 const core = [
   './',
   './index.html',
@@ -45,7 +45,7 @@ self.addEventListener('activate', (e) =>
           const old = await caches.open(k),
             cache = await caches.open(cacheName)
           for (const req of await old.keys())
-            if (req.url.endsWith('.glb') && !(await cache.match(req)))
+            if ((req.url.endsWith('.glb') || /\/assets\/market\/\d+\.webp$/.test(req.url)) && !(await cache.match(req)))
               await cache.put(req, await old.match(req))
           await caches.delete(k)
         }
@@ -59,6 +59,11 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     (async () => {
       const cache = await caches.open(cacheName)
+      // Numbered catalog photos are immutable. Keep visited pages available without revalidation.
+      if (/\/assets\/market\/\d+\.webp$/.test(req.url)) {
+        const photo = await cache.match(req)
+        if (photo) return photo
+      }
       try {
         let r = await fetch(req, { cache: 'no-cache' })
         if (r.ok && r.status === 200) await cache.put(req, r.clone()).catch(() => {})

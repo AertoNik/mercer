@@ -10,7 +10,8 @@ const Market = (() => {
   const period = (x) => (x.group === 1 ? 'мес.' : 'сут.')
   const link = (s, a, cls = '') => act(s, a, 'wapLink ' + cls)
   const button = (s, a, off = false) => act(s, a, 'btn primary', off ? 'disabled' : '')
-  const photo = (id, alt = '') => `<img src="./assets/market/${id}.webp" loading="lazy" alt="${esc(alt)}">`
+  const photo = (id, alt = '') =>
+    `<img src="./assets/market/${id}.webp" loading="lazy" decoding="async" alt="${esc(alt)}">`
   const credit = (id) => {
     const [title, author, license, url] = MarketPhotos[id]
     const commons = 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(title)
@@ -20,10 +21,17 @@ const Market = (() => {
     [x.number, x.number + 100]
       .filter((i) => MarketPhotos[i])
       .sort((a, b) => (x.number === 13 || x.number === 2 ? b - a : a - b))
-  const price = (x, r) => (r ? money(x.rent * 100) + ' / ' + period(x) : money(x.price))
-  const leaseText = (c) => (c.deposit ? 'Оплата ' + stamp(c.due) : 'Возврат ' + stamp(c.due))
+  const price = (x, r) =>
+    r
+      ? money(x.rent * 100) + ' / ' + period(x)
+      : money(x.price) + (x.monthly ? (x.number === 271 ? ' / 30 дн.' : ' / мес.') : '')
+  const odometer = (x) => x.year + ' г. · ' + x.miles.toLocaleString('ru-RU') + ' миль'
+  const passTerm = B.passTerm
+  const leaseText = (c) =>
+    c.pass ? 'До ' + stamp(c.due) : c.deposit ? 'Оплата ' + stamp(c.due) : 'Возврат ' + stamp(c.due)
   function alertText(c) {
     if (!B.canPay(c)) return ''
+    if (c.pass) return 'Отключение ' + stamp(c.due) + ' · можно продлить'
     if (!c.deposit) return 'Завтра возврат · можно продлить'
     if (today() > c.due) return 'Просрочка · оплатите до ' + stamp(shift(c.until, -1)) + ' включительно'
     return today() === c.due ? 'Сегодня день оплаты' : 'Скоро платёж · ' + stamp(c.due)
@@ -33,14 +41,21 @@ const Market = (() => {
     return [...B.read().active.values()]
       .filter((c) => c.due === day || (day === today() && B.canPay(c, day)))
       .map((c) => {
-        const label = day === c.due ? (c.deposit ? 'Платёж · ' + money(c.fee) : 'Возврат авто') : alertText(c)
+        const label =
+          day === c.due
+            ? c.pass
+              ? 'Конец абонемента'
+              : c.deposit
+                ? 'Платёж · ' + money(c.fee)
+                : 'Возврат авто'
+            : alertText(c)
         return act(esc(D.byId.get(c.ref).name) + ' · ' + label, 'go:contracts')
       })
       .join('')
   }
   function bankButton() {
     const n = alerts(B.read()).length
-    return button('MERCER Market' + (n ? ' · сроки аренды (' + n + ')' : '') + '  ›', 'go:market')
+    return button('MERCER Market' + (n ? ' · сроки (' + n + ')' : '') + '  ›', 'go:market')
   }
   // Each plate is drawn at the same 3.5 × 2 inch scale. Type stays vector at any zoom.
   function businessCard(rank) {
@@ -279,8 +294,8 @@ const Market = (() => {
     screen(
       'MERCER Market',
       `<div class="storeLogo">${photo(9)}<strong>MERCER<br><i>Market</i></strong><span>NEW YORK · 2005</span></div>
-      <div class="depart">${act('Купить', 'catalog:buy', '')}${act('Арендовать', 'catalog:rent', '')}</div>
-      ${a.map((c) => link(esc(D.byId.get(c.ref).name) + ' · ' + alertText(c), 'offer:' + c.ref, 'alarm')).join('')}
+      <div class="depart">${act('Купить', 'catalog:buy', '')}${act('Арендовать', 'catalog:rent', '')}${act('Услуги', 'catalog:service', '')}</div>
+      ${a.length > 1 ? link('Договоров к продлению · ' + a.length + '<em>›</em>', 'go:contracts', 'alarm') : a.map((c) => link(esc(D.byId.get(c.ref).name) + ' · ' + alertText(c), 'offer:' + c.ref, 'alarm')).join('')}
       ${section('Личный кабинет')}
       ${row('Моё имущество', b.owned.size, 'estate') + row('Мои договоры', b.active.size, 'contracts') + row('Избранное', db.favorites?.length, 'stars') + row('Сообщения', ops.length, 'mMail')}
       <div class="finePrint">${D.items.length} предложений · Цены в виртуальных долларах США. Реальных платежей нет.</div>`,
@@ -289,13 +304,14 @@ const Market = (() => {
     )
   }
   function categories(h) {
-    const rent = h.rent
+    const rent = h.rent,
+      service = !!h.service
     const list = D.groups
       .map((s, i) => {
-        const xs = D.items.filter((x) => x.group === i && (rent ? x.rent : x.price))
+        const xs = D.items.filter((x) => x.group === i && x.service === service && (rent ? x.rent : x.price))
         if (!xs.length) return ''
         return link(
-          `${photo([6, 29, 42, 62, 84, 94][i])}<span><b>${s}</b><small>${xs.length} · от ${price(
+          `${photo([6, 29, 42, 62, 84, 94, 256, 264, 265, 273, 282][i])}<span><b>${s}</b><small>${i === 0 && !rent ? 'Новые и с пробегом' : xs.length} · от ${price(
             xs.reduce((a, b) => (a[rent ? 'rent' : 'price'] < b[rent ? 'rent' : 'price'] ? a : b)),
             rent,
           )}</small></span><em>›</em>`,
@@ -305,17 +321,19 @@ const Market = (() => {
       })
       .join('')
     screen(
-      rent ? 'Аренда' : 'Покупка',
-      section(rent ? 'Аренда по календарю' : 'Каталог товаров') +
+      service ? 'Услуги' : rent ? 'Аренда' : 'Покупка',
+      section(service ? 'Услуги · Нью-Йорк' : rent ? 'Аренда по календарю' : 'Каталог товаров') +
         list +
-        (rent
-          ? '<div class="finePrint">Автомобили возвращаются в день окончания срока. Жильё можно продлевать вручную. Автоматических списаний нет.</div>'
-          : ''),
+        (service
+          ? '<div class="finePrint">Разовая оплата или абонемент. Продление только вручную. Услуги не входят в капитал.</div>'
+          : rent
+            ? '<div class="finePrint">Автомобили возвращаются в день окончания срока. Жильё можно продлевать вручную. Автоматических списаний нет.</div>'
+            : ''),
     )
   }
   function row(x, rent, subtitle = '', action = 'offer:', cost = '') {
     return link(
-      `${photo(illustrations(x)[0])}<span><b>${esc(x.name)}</b><small>${esc(subtitle || x.details)}</small><strong>${cost || price(x, rent)}</strong></span><em>›</em>`,
+      `${photo(illustrations(x)[0])}<span><b>${esc(x.name)}</b><small>${esc(subtitle || (x.year ? odometer(x) : x.details))}</small><strong>${cost || price(x, rent)}</strong></span><em>›</em>`,
       action + x.id,
       'listing',
     )
@@ -339,14 +357,30 @@ const Market = (() => {
       r = h.rent,
       field = r ? 'rent' : 'price'
     let xs = D.items.filter((x) => x.group === h.group && x[field])
+    const carTab = h.group === 0 && !r
+    if (carTab) xs = xs.filter((x) => Boolean(x.year) === Boolean(h.used))
     xs.sort((a, b) => (a[field] - b[field]) * (h.sort === 'high' ? -1 : 1))
     const toolbar = `<div class="wpSort">${select('Цена', 'mSort', { low: 'Сначала дешевле', high: 'Сначала дороже' }, h.sort || 'low')}</div>`
     screen(
       D.groups[h.group],
-      section(r ? 'Аренда' : 'Купить') +
+      (carTab
+        ? tabs({ new: 'Новые', used: 'С пробегом' }, 'carType', h.used ? 'used' : 'new')
+        : section(
+            h.group >= 6 ? (h.group === 9 ? 'Без автопродления' : 'Разовая оплата') : r ? 'Аренда' : 'Купить',
+          )) +
         toolbar +
         results(h, xs, (x) =>
-          row(x, r, b.owned.has(x.id) ? 'В собственности' : b.active.has(x.id) ? 'В аренде' : ''),
+          row(
+            x,
+            r,
+            b.owned.has(x.id)
+              ? 'В собственности'
+              : b.active.has(x.id)
+                ? x.monthly
+                  ? 'Подключено'
+                  : 'В аренде'
+                : '',
+          ),
         ),
     )
   }
@@ -357,12 +391,46 @@ const Market = (() => {
     return `<div class="wpImage">${act(photo(id, x.name), 'photo', 'zoomPhoto', 'aria-label="Увеличить фото"')}
       ${ids.length > 1 ? act(`Фото ${i + 1} / ${ids.length} ›`, 'turnPhoto', 'nextPhoto') : ''}</div>`
   }
-  function info(x, h) {
+  function info(x) {
     const source = MarketPhotos.prices[x.number]
+    const historical = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noreferrer">${label}</a>`
+    let reason = 'Оценочная стоимость в долларах середины 2000-х.'
+    if (x.group === 1 && x.number !== 40) {
+      reason =
+        'Объект и цена смоделированы по уровню цен Нью-Йорка в 2005 году. ' +
+        historical(
+          'https://taxadmin.org/wp-content/uploads/resources/07rev_est/schlain.pdf#page=6',
+          'Продажи по районам',
+        ) +
+        ' · ' +
+        historical(
+          'https://rentguidelinesboard.cityofnewyork.us/wp-content/uploads/2019/08/hvs_report_2005-part-2.pdf#page=60',
+          'Обзор аренды',
+        )
+    } else if (x.year) {
+      reason = source
+        ? historical(source, 'Цена из объявления Greensheet, 2005 г.') +
+          ' Характеристики лота могут отличаться.'
+        : 'Оценка для 2005 года с учётом модели и возраста. Пробег условный.'
+    } else if (x.service) {
+      reason = source
+        ? historical(
+            source,
+            [252, 255].includes(x.number)
+              ? 'Оценка пакета по тарифам отелей 2005 года'
+              : 'Ориентир цены · 2005 г.',
+          )
+        : 'Оценка стоимости услуги в ценах 2005 года.'
+      if (x.monthly) reason += ' Условия абонемента игровые.'
+    } else if (source) reason = historical(source, 'Ориентир цены покупки · США')
+    const subject =
+      x.group === 1
+        ? 'Снимки района или здания.'
+        : x.service
+          ? 'Фотографии иллюстрируют услугу или место.'
+          : 'Фото модели или серии. Год съёмки и комплектация могут отличаться.'
     return `<details class="wpSource"><summary>О цене и фото</summary>
-      ${source ? `<a href="${esc(source)}" target="_blank" rel="noreferrer">Ориентир цены покупки · США</a>` : 'Оценочная стоимость в долларах середины 2000-х.'}
-      ${x.rent ? ' Тарифы аренды игровые.' : ''}
-      ${x.group === 1 ? ' Район или здание реальны. Объект, метраж и условия сделки смоделированы. На фото район или фасад.' : ' Фото иллюстрируют модель или серию. Год съёмки и комплектация могут отличаться.'}
+      ${reason} ${x.rent ? 'Тарифы аренды игровые.' : ''} ${subject}
       ${illustrations(x).map(credit).join('')}<small>Wikimedia Commons · уменьшено, WebP</small></details>`
   }
   function rental(x, h) {
@@ -376,7 +444,23 @@ const Market = (() => {
       <small>${home ? 'Продление вручную. Напомним за 3 дня. После даты платежа есть ещё 3 дня. Затем договор закроется, залог вернётся.' : 'Оплата за весь срок. Продление доступно накануне возврата. Скидка за длительный прокат учтена.'}</small>
       ${button('Оформить · ' + money(total), 'deal:lease')}`
   }
+  function serviceDeal(x) {
+    if (!x.monthly) {
+      const booking = x.group === 6
+      return `<div class="wpService"><b>${booking ? 'Цена за одного' : 'Разовая услуга'}</b>
+        <small>${booking ? 'Место в двухместном номере. Номер брони придёт в SMS.' : 'После оплаты придёт SMS. Услуга не добавляется в имущество.'}</small></div>
+        ${button((booking ? 'Забронировать' : 'Оплатить') + ' · ' + money(x.price), 'deal:service')}`
+    }
+    const term = passTerm(x)
+    return `${split('Срок', termName(term))}${split('Отключение', stamp(B.due(today(), term, 1)))}
+      <small>Напомним за 3 дня. Без продления услуга отключится сама. Долгов и автосписаний нет.</small>
+      ${button('Подключить · ' + money(x.price), 'deal:subscribe')}`
+  }
   function contract(c) {
+    if (c.pass)
+      return `${section('Абонемент № ' + number(c))}${split('Отключение', stamp(c.due))}${split('За период', money(c.fee))}
+      <small>Без автосписаний. ${B.canPay(c) ? 'Без продления услуга отключится в указанную дату.' : 'Продление с ' + stamp(c.notice) + '.'}</small>
+      ${B.canPay(c) ? button('Продлить · ' + money(c.fee), 'deal:renew') : ''}`
     const status = alertText(c)
     return `${section('Договор № ' + number(c))}${split('Срок', termName(c.term))}${split('Начало', stamp(c.start))}
       ${split(c.deposit ? 'Дата платежа' : 'Дата возврата', stamp(c.due))}
@@ -402,11 +486,12 @@ const Market = (() => {
       <small>Обратный выкуп за ${x.group === 1 ? 90 : 80}% стоимости.</small>
       ${button('Продать · ' + money(B.sale(x)), 'deal:resale')}`
     else if (c) deal = contract(c)
+    else if (x.service) deal = serviceDeal(x)
     else deal = rent ? rental(x, h) : button('Купить · ' + price(x, false), 'deal:acquire')
     screen(
       'Предложение',
       `${gallery(h, x)}<div class="productBody"><div class="productTitle"><b>${esc(x.name)}</b>${act(fav(x.id) ? '★' : '☆', 'star', 'star', 'aria-label="Избранное" aria-pressed="' + fav(x.id) + '"')}</div>
-      <small>${esc(x.details)}</small>${nav}${deal}${info(x, h)}</div>`,
+      ${x.year ? '<div class="wpMileage">' + odometer(x) + '</div>' : ''}<small>${esc(x.details)}</small>${nav}${deal}${info(x)}</div>`,
       'Фото',
       'photo',
     )
@@ -420,7 +505,7 @@ const Market = (() => {
       'Имущество',
       `<div class="capital"><small>ОБЩИЙ КАПИТАЛ</small><strong>${money(totals().balance + value + deposit)}</strong>
       ${split('На счёте', money(totals().balance))}${split('Покупки', money(value))}${deposit ? split('Залоги', money(deposit)) : ''}</div>
-      ${section('В собственности · ' + xs.length)}${results(h, xs, (x) => row(x, false, stamp(b.owned.get(x.id).date)))}`,
+      ${section('В собственности · ' + xs.length)}${results(h, xs, (x) => row(x, false, 'Куплено ' + stamp(b.owned.get(x.id).date), 'offer:', 'Продать · ' + money(B.sale(x))))}`,
     )
   }
   function contracts(h) {
@@ -440,16 +525,41 @@ const Market = (() => {
           ),
         ) +
         (old.length
-          ? `<details class="wpSource"><summary>Архив · ${old.length}</summary>${old.map((c) => `<p><b>${esc(D.byId.get(c.ref).name)}</b> · № ${number(c)}<br>${stamp(c.start)} — ${stamp(c.end)}<br>${B.labels[c.status]} · ${money(c.count * c.fee)} за аренду</p>`).join('')}</details>`
+          ? `<details class="wpSource"><summary>Архив · ${old.length}</summary>${old.map((c) => `<p><b>${esc(D.byId.get(c.ref).name)}</b> · № ${number(c)}<br>${stamp(c.start)} — ${stamp(c.end)}<br>${B.labels[c.status]} · ${money(c.count * c.fee)} за ${c.pass ? 'услугу' : 'аренду'}</p>`).join('')}</details>`
           : ''),
     )
   }
   function message(l) {
+    const x = D.byId.get(l.ref)
+    if (l.type === 'reminder')
+      return (
+        l.title +
+        '. Отключение ' +
+        stamp(l.until) +
+        '. Продлить за ' +
+        money(x.price) +
+        ' можно в Market → Мои договоры.'
+      )
+    if (l.type === 'renew' && x.monthly && l.until)
+      return l.title + '. Продлено до ' + stamp(l.until) + '. Списано ' + money(-l.amount) + '.'
+    if (l.type === 'expired' && x.monthly) return l.title + '. Услуга отключена. Средства не списаны.'
+    if (l.type === 'subscribe')
+      return (
+        l.title +
+        '. Подключено до ' +
+        stamp(B.due(l.date, passTerm(x), 1)) +
+        '. Списано ' +
+        money(-l.amount) +
+        '.'
+      )
+    if (l.type === 'service' && x.group === 6)
+      return 'Бронь № ' + number(l) + ' подтверждена. ' + l.title + '. Списано ' + money(-l.amount) + '.'
     const operation = {
+      service: 'Оплата услуги',
       acquire: 'Покупка',
       resale: 'Продажа',
       lease: 'Аренда',
-      renew: 'Аренда продлена',
+      renew: x.monthly ? 'Услуга продлена' : 'Аренда продлена',
       checkin: 'Возврат',
       expired: 'Аренда завершена',
     }
@@ -523,6 +633,15 @@ const Market = (() => {
       day0 = today()
     let text
     if (type === 'acquire') text = 'Купить за ' + money(x.price) + '?'
+    else if (type === 'service')
+      text = (x.group === 6 ? 'Подтвердить бронь' : 'Оплатить услугу') + ' за ' + money(x.price) + '?'
+    else if (type === 'subscribe')
+      text =
+        'Подключить до ' +
+        stamp(B.due(day0, passTerm(x), 1)) +
+        ' за ' +
+        money(x.price) +
+        '? Без автопродления.'
     else if (type === 'resale') {
       extra.parent = b.owned.get(x.id).id
       text = 'Продать за ' + money(B.sale(x)) + '?'
@@ -566,10 +685,15 @@ const Market = (() => {
         break
       }
       case 'catalog':
-        go('depart', { rent: b === 'rent' })
+        go('depart', { rent: b === 'rent', service: b === 'service' })
         break
       case 'group':
         go('listings', { group: Number(b), rent: h.rent })
+        break
+      case 'carType':
+        h.used = b === 'used'
+        h.scroll = h.index = 0
+        render()
         break
       case 'paging':
         h.index += b === 'next' ? 1 : -1
