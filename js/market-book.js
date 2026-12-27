@@ -9,6 +9,8 @@ const MarketBook = (() => {
     checkin: 'Возврат',
     expired: 'Срок истёк',
     service: 'Услуга',
+    takeoff: 'Начало поездки',
+    landed: 'Возвращение',
     subscribe: 'Абонемент',
     reminder: 'Напоминание',
   }
@@ -44,7 +46,11 @@ const MarketBook = (() => {
     return c
   }
   const canPay = (c, d = today()) => d >= c.notice && d < c.until
-  const blank = () => ({ owned: new Map(), active: new Map(), history: [] })
+  const blank = () => ({ owned: new Map(), active: new Map(), history: [], trips: new Map(), free: '' })
+  function itinerary(book, item, d = today()) {
+    const departure = book.free > d ? book.free : d
+    return { departure, until: shift(departure, item.trip.nights) }
+  }
   // One set of rules for live purchases and backup replay. A closure always references
   // its own original contract. The deadline is exclusive and uses local calendar days.
   function apply(book, l, balance, verify) {
@@ -59,8 +65,35 @@ const MarketBook = (() => {
     switch (l.type) {
       case 'service':
         check(item.service && !item.monthly, 'Недоступная услуга')
+        if (item.trip) {
+          // Legacy receipts could overlap. Keep their actual purchase dates and never resend old mail.
+          const legacy = verify && item.number < 500 && l.departure === undefined && l.until === undefined
+          const dates = legacy
+            ? { departure: l.date, until: shift(l.date, item.trip.nights) }
+            : itinerary(book, item, l.date)
+          if (!verify && l.departure === undefined) Object.assign(l, dates)
+          if (!legacy)
+            check(l.departure === dates.departure && l.until === dates.until, 'Проверьте даты поездки')
+          if (dates.until > book.free) book.free = dates.until
+          book.trips.set(l.id, {
+            ...dates,
+            item,
+            id: l.id,
+            takeoff: legacy || dates.departure === l.date,
+            landed: legacy,
+          })
+        }
         amount = -item.price
         break
+      case 'takeoff':
+      case 'landed': {
+        const trip = book.trips.get(l.parent)
+        check(trip && trip.item === item && !trip[l.type])
+        check(l.type === 'takeoff' ? l.date === trip.departure : trip.takeoff && l.date === trip.until)
+        trip[l.type] = true
+        amount = 0
+        break
+      }
       case 'subscribe': {
         check(item.monthly && !c, 'Услуга уже подключена или недоступна')
         amount = -item.price
@@ -154,9 +187,17 @@ const MarketBook = (() => {
     return l
   }
   const needsNotice = (c, d) => c.pass && !c.reminded && canPay(c, d)
+  function* flightNotices(book, d) {
+    for (const trip of book.trips.values()) {
+      if (!trip.takeoff && trip.departure <= d) yield ['takeoff', trip, trip.departure]
+      if (!trip.landed && trip.until <= d) yield ['landed', trip, trip.until]
+    }
+  }
   function settle() {
     const b = read(),
       d = today()
+    for (const [type, trip, when] of flightNotices(b, d))
+      append(b, type, trip.item.id, { parent: trip.id }, when)
     for (const c of b.active.values()) {
       if (d >= c.until) append(b, 'expired', c.ref, { parent: c.id }, c.until)
       else if (needsNotice(c, d)) append(b, 'reminder', c.ref, { parent: c.id, until: c.due })
@@ -164,7 +205,12 @@ const MarketBook = (() => {
   }
   async function sync() {
     const d = today()
-    if (![...read().active.values()].some((c) => d >= c.until || needsNotice(c, d))) return false
+    const b = read()
+    if (
+      flightNotices(b, d).next().done &&
+      ![...b.active.values()].some((c) => d >= c.until || needsNotice(c, d))
+    )
+      return false
     await Store.save(settle)
     return true
   }
@@ -183,6 +229,7 @@ const MarketBook = (() => {
     sale,
     due,
     canPay,
+    itinerary,
     blank,
     apply,
     read,

@@ -88,7 +88,8 @@ const Sound = (() => {
       navigator.vibrate?.(12)
     if (name === 'press' || name === 'release')
       return shot(name === 'press' ? 'key' : 'return', name === 'press' ? 0.77 : 0.26)
-    if (name === 'lock') return shot(['titanium', 'onyx'].includes(device || id) ? 'stop' : 'hinge', 0.91, 1.04)
+    if (name === 'lock')
+      return shot(['titanium', 'onyx'].includes(device || id) ? 'stop' : 'hinge', 0.91, 1.04)
     if (name === 'close') {
       shot('snap', 1.08)
       shot('return', 0.21, 0.85, 0.025)
@@ -97,6 +98,30 @@ const Sound = (() => {
     if (name === 'open') {
       shot('rocker', 0.69, 0.85)
       shot('return', 0.4, 1.18, 0.053)
+      return
+    }
+    if (name === 'paper') {
+      if (!body) return
+      const sheet = ctx.createBufferSource(),
+        band = ctx.createBiquadFilter(),
+        gain = ctx.createGain()
+      sheet.buffer = noise
+      band.type = 'bandpass'
+      band.Q.value = 0.7
+      band.frequency.setValueAtTime(1300, t)
+      band.frequency.exponentialRampToValueAtTime(4600, t + 0.11)
+      band.frequency.exponentialRampToValueAtTime(850, t + 0.34)
+      gain.gain.setValueAtTime(0, t)
+      for (const [dt, a] of [
+        [0.07, 0.085],
+        [0.17, 0.012],
+        [0.25, 0.05],
+        [0.36, 0],
+      ])
+        gain.gain.linearRampToValueAtTime(body * a, t + dt)
+      sheet.connect(band).connect(gain).connect(master)
+      sheet.start(t)
+      sheet.stop(t + 0.37)
       return
     }
     if (name === 'slide' || name === 'spin') {

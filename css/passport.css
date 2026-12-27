@@ -1,0 +1,343 @@
+.ppDesk {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 19px 12px 13px;
+  gap: 14px;
+  background:
+    radial-gradient(ellipse at 43% 32%, #efc08226, #120904a8),
+    url(../assets/textures/walnut.png) center/cover,
+    #4b2416;
+  box-shadow: inset 0 0 19px #160905a1;
+  font:
+    14px Tahoma,
+    Arial,
+    sans-serif;
+  color: #fff2d6;
+}
+.ppBook {
+  width: min(94%, 360px, max(227px, calc(73svh - 211px)));
+  aspect-ratio: 3/4;
+  perspective: 1200px;
+  container-type: inline-size;
+  position: relative;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  border-radius: 2% 6% 6% 2%;
+  box-shadow:
+    0 2px 0 #a28660,
+    1px 4px 0 #ebd8ad,
+    2px 5px 0 #b09063,
+    2px 7px 0 #122338,
+    5px 11px 12px #100600b0,
+    -3px 3px 9px #130a05b8;
+}
+.ppLeaf {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  backface-visibility: hidden;
+  transform-origin: left center;
+  border-radius: inherit;
+  overflow: hidden;
+  text-align: center;
+}
+.ppCover {
+  background:
+    linear-gradient(
+      90deg,
+      #070d1ad1,
+      #98b4c349 2%,
+      transparent 4%,
+      #07101eab 5%,
+      #bfd6ff1f 6%,
+      transparent 8%
+    ),
+    linear-gradient(128deg, #2b4154, #152e45 43%, #0d1a2b);
+  border: 1px solid #101726;
+  box-shadow:
+    inset 0 1px 2px #a3bfd86b,
+    inset -1px -3px 3px #0009;
+  color: #ebc477;
+  font:
+    4cqw Georgia,
+    serif;
+  text-shadow:
+    1px 1px 1px #070a0f,
+    -1px -0.5px #fff4b56b;
+}
+.ppLeaf:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url(../assets/textures/grain.png);
+  opacity: 0.58;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+}
+.ppCover:after {
+  content: '';
+  position: absolute;
+  inset: 4% 5% 4% 9%;
+  border: 1px solid #e3c37c;
+  box-shadow:
+    0 0 0 2px #172736,
+    0 0 0 3px #aa874f,
+    inset 0 0 0 1px #1109007a;
+  border-radius: 1% 4.5% 4.5% 1%;
+}
+.ppCover > * {
+  margin-left: 4%;
+  position: relative;
+}
+.ppBrand {
+  margin-top: 16%;
+  font-size: 12.4cqw;
+  letter-spacing: 0.075em;
+  padding-left: 0.075em;
+}
+.ppClub {
+  letter-spacing: 0.37em;
+  padding-left: 0.37em;
+}
+.ppCover svg {
+  width: 58%;
+  margin-top: 8%;
+  margin-bottom: 6%;
+  filter: drop-shadow(0.4px 0.9px 0.3px #000);
+}
+.ppTitle {
+  font-size: 8cqw;
+  letter-spacing: 0.16em;
+  padding-left: 0.16em;
+}
+.ppYear {
+  font:
+    bold 3.1cqw Georgia,
+    serif;
+  letter-spacing: 0.13em;
+  margin-top: 5%;
+}
+.ppPaper {
+  background:
+    linear-gradient(90deg, #74563866, #3d220b44 1.4%, transparent 6%, #fff2 27%, transparent 94%, #98785433),
+    linear-gradient(135deg, #efe2bc, #fbf5df 60%, #e7d8ae);
+  border: 1px solid #ae9264;
+  box-shadow: inset 0 0 9px #866d4870;
+  color: #274450;
+  font:
+    4cqw/1.18 Tahoma,
+    Arial,
+    sans-serif;
+}
+.ppWater {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: #408184;
+  opacity: 0.32;
+  pointer-events: none;
+}
+.ppHead,
+.ppFoot {
+  position: absolute;
+  left: 7%;
+  right: 6%;
+  color: #70552d;
+  font:
+    bold 3.7cqw Georgia,
+    serif;
+  letter-spacing: 0.13em;
+}
+.ppHead {
+  top: 4%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ppHead b {
+  font:
+    bold 5cqw 'Courier New',
+    monospace;
+  color: #944036;
+}
+.ppFoot {
+  bottom: 4%;
+  font-size: 3.2cqw;
+}
+.ppIdentity,
+.ppDetail,
+.ppEmpty {
+  position: absolute;
+  inset: 11% 6% 10%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  text-align: center;
+}
+.ppIdentity svg {
+  width: 34%;
+  color: #396572;
+  --center: #f9eac7;
+}
+.ppIdentity strong,
+.ppDetail strong {
+  font:
+    bold 7cqw Georgia,
+    serif;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  color: #172b38;
+}
+.ppIdentity > b {
+  font:
+    bold 6.3cqw 'Courier New',
+    monospace;
+  letter-spacing: 0.08em;
+  color: #8a302a;
+}
+.ppPair {
+  display: flex;
+  justify-content: space-between;
+  width: 92%;
+  margin: 4% 0 1%;
+}
+.ppPair b {
+  display: block;
+  font:
+    bold 4.7cqw 'Courier New',
+    monospace;
+  margin-top: 5%;
+}
+.ppIdentity i {
+  font:
+    italic 8cqw 'Segoe Script',
+    'Brush Script MT',
+    Georgia,
+    serif;
+  line-height: 1.15;
+  color: #1f396d;
+  transform: rotate(-5deg);
+  border-bottom: 1px solid #4a5757;
+  width: 42%;
+}
+.ppStats {
+  margin-top: 1%;
+  background: transparent;
+  color: #224455;
+  border: 0;
+  font: inherit;
+  font-weight: bold;
+  padding: 2% 4%;
+  border-bottom: 1px dotted;
+}
+.ppGrid {
+  position: absolute;
+  inset: 12% 4% 10% 6%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 1fr);
+  align-items: center;
+  gap: 3%;
+}
+.ppMark {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  color: #45412f;
+  font:
+    bold 3.65cqw/1.1 Arial,
+    sans-serif;
+  touch-action: pan-y pinch-zoom;
+}
+.ppMark span {
+  display: block;
+  margin-top: 9%;
+  min-height: 2.2em;
+}
+.ppInk {
+  display: block;
+  width: 100%;
+  mix-blend-mode: multiply;
+  opacity: 0.91;
+  mask-image:
+    radial-gradient(ellipse 1px 0.6px at 31% 27%, #0001, black),
+    radial-gradient(ellipse 0.7px 1px at 44% 57%, #0003, black);
+  mask-size:
+    4.3px 5.4px,
+    7.2px 5.7px;
+  mask-composite: intersect;
+}
+.ppDetail .ppInk {
+  width: 84%;
+  margin: 3% 0 7%;
+}
+.ppDetail {
+  font-size: 4.7cqw;
+}
+.ppEmpty {
+  font:
+    6cqw Georgia,
+    serif;
+  padding: 9%;
+}
+.ppNav {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 5px;
+}
+.ppKey {
+  font:
+    bold 14px Tahoma,
+    Arial,
+    sans-serif;
+  background: linear-gradient(#faf1d7, #bba67f);
+  color: #302517;
+  border: 1px solid #362311;
+  min-height: 40px;
+  min-width: 46px;
+  padding: 0 14px;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 1px #fff6,
+    0 2px 4px #120802aa;
+}
+.ppKey:first-child:not(:only-child),
+.ppKey:last-child:not(:only-child) {
+  font:
+    25px Georgia,
+    serif;
+}
+.ppKey:active {
+  filter: brightness(0.82);
+}
+.ppPlans {
+  color: #fff1cb;
+  background: #21100487;
+  padding: 6px 12px;
+  border-radius: 4px;
+  border: 1px solid #e0bc773d;
+  font:
+    14px/1.4 Tahoma,
+    Arial,
+    sans-serif;
+}
+.ppPlans summary {
+  padding: 2px;
+  color: inherit;
+  cursor: pointer;
+}
+.ppPlans div {
+  margin-top: 6px;
+}

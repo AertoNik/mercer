@@ -1,6 +1,6 @@
 'use strict'
 const prefix = 'mercer-' + self.registration.scope + '-'
-const cacheName = prefix + '2.2'
+const cacheName = prefix + '2.3'
 const core = [
   './',
   './index.html',
@@ -14,6 +14,8 @@ const core = [
   './js/market-photos.js',
   './assets/market/9.webp',
   './js/market-book.js',
+  './js/passport.js',
+  './css/passport.css',
   './js/market.js',
   ...['model', 'collection', 'standby', 'art', 'phone', 'sound', 'habit-icons', 'organizer', 'finance', 'backup', 'inbox', 'main'].map(
     (k) => './js/' + k + '.js',

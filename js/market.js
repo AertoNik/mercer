@@ -38,20 +38,30 @@ const Market = (() => {
   }
   const alerts = (b) => [...b.active.values()].filter((c) => alertText(c))
   function calendar(day) {
-    return [...B.read().active.values()]
-      .filter((c) => c.due === day || (day === today() && B.canPay(c, day)))
-      .map((c) => {
-        const label =
-          day === c.due
-            ? c.pass
-              ? 'Конец абонемента'
-              : c.deposit
-                ? 'Платёж · ' + money(c.fee)
-                : 'Возврат авто'
-            : alertText(c)
-        return act(esc(D.byId.get(c.ref).name) + ' · ' + label, 'go:contracts')
-      })
+    const b = B.read()
+    const travel = [...b.trips.values()]
+      .filter((t) => day === t.departure || day === t.until)
+      .map((t) =>
+        act(esc(t.item.name) + (day === t.departure ? ' · Начало поездки' : ' · Возвращение'), 'go:passport'),
+      )
       .join('')
+    return (
+      travel +
+      [...b.active.values()]
+        .filter((c) => c.due === day || (day === today() && B.canPay(c, day)))
+        .map((c) => {
+          const label =
+            day === c.due
+              ? c.pass
+                ? 'Конец абонемента'
+                : c.deposit
+                  ? 'Платёж · ' + money(c.fee)
+                  : 'Возврат авто'
+              : alertText(c)
+          return act(esc(D.byId.get(c.ref).name) + ' · ' + label, 'go:contracts')
+        })
+        .join('')
+    )
   }
   function bankButton() {
     const n = alerts(B.read()).length
@@ -297,7 +307,7 @@ const Market = (() => {
       <div class="depart">${act('Купить', 'catalog:buy', '')}${act('Арендовать', 'catalog:rent', '')}${act('Услуги', 'catalog:service', '')}</div>
       ${a.length > 1 ? link('Договоров к продлению · ' + a.length + '<em>›</em>', 'go:contracts', 'alarm') : a.map((c) => link(esc(D.byId.get(c.ref).name) + ' · ' + alertText(c), 'offer:' + c.ref, 'alarm')).join('')}
       ${section('Личный кабинет')}
-      ${row('Моё имущество', b.owned.size, 'estate') + row('Мои договоры', b.active.size, 'contracts') + row('Избранное', db.favorites?.length, 'stars') + row('Сообщения', ops.length, 'mMail')}
+      ${row('Моё имущество', b.owned.size, 'estate') + row('Мои договоры', b.active.size, 'contracts') + row('Паспорт путешествий', 'Стран · ' + Passport.count(b), 'passport') + row('Избранное', db.favorites?.length, 'stars') + row('Сообщения', ops.length, 'mMail')}
       <div class="finePrint">${D.items.length} предложений · Цены в виртуальных долларах США. Реальных платежей нет.</div>`,
       'Купить',
       'catalog:buy',
@@ -333,7 +343,7 @@ const Market = (() => {
   }
   function row(x, rent, subtitle = '', action = 'offer:', cost = '') {
     return link(
-      `${photo(illustrations(x)[0])}<span><b>${esc(x.name)}</b><small>${esc(subtitle || (x.year ? odometer(x) : x.details))}</small><strong>${cost || price(x, rent)}</strong></span><em>›</em>`,
+      `${photo(illustrations(x)[0])}<span><b>${esc(x.name)}</b><small>${esc(subtitle || (x.year ? odometer(x) : x.trip ? x.trip.country + ' · ' + x.details.split(' · ')[0] : x.details))}</small><strong>${cost || price(x, rent)}</strong></span><em>›</em>`,
       action + x.id,
       'listing',
     )
@@ -357,17 +367,28 @@ const Market = (() => {
       r = h.rent,
       field = r ? 'rent' : 'price'
     let xs = D.items.filter((x) => x.group === h.group && x[field])
+    const travel = h.group === 6
+    if (travel && h.region && h.region !== 'all') xs = xs.filter((x) => x.trip.region === h.region)
     const carTab = h.group === 0 && !r
     if (carTab) xs = xs.filter((x) => Boolean(x.year) === Boolean(h.used))
     xs.sort((a, b) => (a[field] - b[field]) * (h.sort === 'high' ? -1 : 1))
     const toolbar = `<div class="wpSort">${select('Цена', 'mSort', { low: 'Сначала дешевле', high: 'Сначала дороже' }, h.sort || 'low')}</div>`
     screen(
       D.groups[h.group],
-      (carTab
-        ? tabs({ new: 'Новые', used: 'С пробегом' }, 'carType', h.used ? 'used' : 'new')
-        : section(
-            h.group >= 6 ? (h.group === 9 ? 'Без автопродления' : 'Разовая оплата') : r ? 'Аренда' : 'Купить',
-          )) +
+      (travel
+        ? link('<b>Паспорт путешествий</b><em>›</em>', 'go:passport') +
+          `<div class="wpSort">${select('Регион', 'mRegion', D.regions, h.region || 'all')}</div>`
+        : carTab
+          ? tabs({ new: 'Новые', used: 'С пробегом' }, 'carType', h.used ? 'used' : 'new')
+          : section(
+              h.group >= 6
+                ? h.group === 9
+                  ? 'Без автопродления'
+                  : 'Разовая оплата'
+                : r
+                  ? 'Аренда'
+                  : 'Купить',
+            )) +
         toolbar +
         results(h, xs, (x) =>
           row(
@@ -412,6 +433,19 @@ const Market = (() => {
         ? historical(source, 'Цена из объявления Greensheet, 2005 г.') +
           ' Характеристики лота могут отличаться.'
         : 'Оценка для 2005 года с учётом модели и возраста. Пробег условный.'
+    } else if (x.trip && x.number >= 501) {
+      const p = x.trip.sourcePage
+      reason = source
+        ? historical(source, 'Пакетный тур · сезон 2004–2005 гг.')
+        : 'Оценка перелёта и размещения в ценах 2005 года.' +
+          (p
+            ? ' ' +
+              historical(
+                'https://bbmr.guam.gov/wp-bbmr-content/uploads/2016/10/03-Federal-Per-diem-Rates-OUTSIDE-CONUS-FOREIGN-OVERSEAS-ALL-AS-OF-10-2005.pdf#page=' +
+                  p,
+                'Ориентир по проживанию',
+              )
+            : '')
     } else if (x.service) {
       reason = source
         ? historical(
@@ -427,7 +461,7 @@ const Market = (() => {
       x.group === 1
         ? 'Снимки района или здания.'
         : x.service
-          ? 'Фотографии иллюстрируют услугу или место.'
+          ? 'Снимки разных лет иллюстрируют услугу или место.'
           : 'Фото модели или серии. Год съёмки и комплектация могут отличаться.'
     return `<details class="wpSource"><summary>О цене и фото</summary>
       ${reason} ${x.rent ? 'Тарифы аренды игровые.' : ''} ${subject}
@@ -446,10 +480,17 @@ const Market = (() => {
   }
   function serviceDeal(x) {
     if (!x.monthly) {
-      const booking = x.group === 6
-      return `<div class="wpService"><b>${booking ? 'Цена за одного' : 'Разовая услуга'}</b>
-        <small>${booking ? 'Место в двухместном номере. Номер брони придёт в SMS.' : 'После оплаты придёт SMS. Услуга не добавляется в имущество.'}</small></div>
-        ${button((booking ? 'Забронировать' : 'Оплатить') + ' · ' + money(x.price), 'deal:service')}`
+      if (x.trip) {
+        const { departure, until } = B.itinerary(B.read(), x)
+        return `<div class="wpService"><b>${x.trip.country} · ${x.trip.port}</b>
+        ${split(x.number === 254 ? 'Заезд' : 'Вылет', stamp(departure))}${split('Возвращение', stamp(until))}
+        <small>${departure > today() ? 'После предыдущей поездки. ' : ''}Цена за одного в двухместном номере. Подтверждение придёт в SMS.</small></div>
+        ${button('Забронировать · ' + money(x.price), 'deal:service')}
+        ${link('Паспорт путешествий <em>›</em>', 'go:passport')}`
+      }
+      return `<div class="wpService"><b>Разовая услуга</b>
+        <small>После оплаты придёт SMS. Услуга не добавляется в имущество.</small></div>
+        ${button('Оплатить' + ' · ' + money(x.price), 'deal:service')}`
     }
     const term = passTerm(x)
     return `${split('Срок', termName(term))}${split('Отключение', stamp(B.due(today(), term, 1)))}
@@ -552,6 +593,12 @@ const Market = (() => {
         money(-l.amount) +
         '.'
       )
+    if (l.type === 'takeoff')
+      return `${l.title} · ${x.trip.port}. Начало поездки ${stamp(l.date)}. Отметка в паспорте. Приятного отдыха!`
+    if (l.type === 'landed')
+      return `${l.title} · ${stamp(l.date)}. С возвращением в Нью-Йорк! Паспорт обновлён.`
+    if (l.type === 'service' && x.trip && l.departure)
+      return `Бронь № ${number(l)}. ${l.title} (${x.trip.port}), ${stamp(l.departure)} — ${stamp(l.until)}. Списано ${money(-l.amount)}.`
     if (l.type === 'service' && x.group === 6)
       return 'Бронь № ' + number(l) + ' подтверждена. ' + l.title + '. Списано ' + money(-l.amount) + '.'
     const operation = {
@@ -578,6 +625,7 @@ const Market = (() => {
   }
   const screens = {
     market: landing,
+    passport: Passport.view,
     depart: categories,
     listings,
     offer,
@@ -612,9 +660,9 @@ const Market = (() => {
     return true
   }
   function change(el) {
-    if (el.name === 'mSort') {
-      here().sort = el.value
-      here().index = 0
+    if (el.name === 'mSort' || el.name === 'mRegion') {
+      here()[el.name === 'mSort' ? 'sort' : 'region'] = el.value
+      here().scroll = here().index = 0
       render()
       return true
     }
@@ -633,8 +681,10 @@ const Market = (() => {
       day0 = today()
     let text
     if (type === 'acquire') text = 'Купить за ' + money(x.price) + '?'
-    else if (type === 'service')
-      text = (x.group === 6 ? 'Подтвердить бронь' : 'Оплатить услугу') + ' за ' + money(x.price) + '?'
+    else if (type === 'service' && x.trip) {
+      Object.assign(extra, B.itinerary(b, x, day0))
+      text = `${stamp(extra.departure)} — ${stamp(extra.until)}\nПодтвердить бронь за ${money(x.price)}?`
+    } else if (type === 'service') text = 'Оплатить услугу за ' + money(x.price) + '?'
     else if (type === 'subscribe')
       text =
         'Подключить до ' +
@@ -676,6 +726,12 @@ const Market = (() => {
     const h = here()
     if (!isPage(h)) return false
     switch (a) {
+      case 'leaf':
+        Passport.turn(b)
+        break
+      case 'destinations':
+        go('listings', { group: 6, rent: false })
+        break
       case 'marketHome': {
         const ix = path.findLastIndex((p) => p.id === 'market')
         if (ix >= 0) {

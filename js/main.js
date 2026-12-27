@@ -231,7 +231,7 @@ $('#work').onclick = (e) => {
   if (!btn) return
   Sound.unlock()
   const key = btn.dataset.a
-  if (!['back', 'tick'].includes(key.split(':')[0])) Sound.play('confirm')
+  if (!['back', 'tick', 'leaf'].includes((key === 'center' ? footerAction : key).split(':')[0])) Sound.play('confirm')
   if (key === 'center' && footerAction === 'submit') return page.querySelector('form').requestSubmit()
   run(() => dispatch(key))
 }
@@ -289,6 +289,10 @@ document.addEventListener('keydown', (e) => {
     if (k === ' ' || k === 'Enter') e.preventDefault()
     Phone.key(k)
     return
+  }
+  if (here().id === 'passport' && ['ArrowLeft', 'ArrowRight'].includes(k)) {
+    e.preventDefault()
+    return run(() => Passport.turn(k === 'ArrowRight' ? 'next' : 'prev'))
   }
   if (k === 'Escape') return run(() => dispatch('back'))
   if (k === 'Enter' && e.target.closest('button,summary')) return
