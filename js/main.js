@@ -206,6 +206,7 @@ page.oninput = (e) => {
   if (e.target.name === 'repeat') $('#customDays').hidden = e.target.value !== 'custom'
 }
 page.onchange = (e) => {
+  if (Market.change(e.target)) return
   if (e.target.name === 'filterGoods') {
     here().filter = e.target.value
     here().scroll = 0
@@ -260,6 +261,7 @@ function rephone() {
 async function boot() {
   try {
     await Store.open()
+    await MarketBook.sync()
   } catch (e) {
     fail(e)
     return
@@ -287,13 +289,16 @@ async function boot() {
   })
   let d = today(),
     last = clock()
-  function tick() {
+  async function tick() {
     if (document.hidden) return
     if (last !== clock() || today() !== d) {
       last = clock()
       Phone.paint()
       header()
-      if (today() !== d && ['task', 'habit', 'home', 'bank', 'stats'].includes(here().id)) render()
+      if (today() !== d) {
+        try { await MarketBook.sync() } catch(e) { fail(e); return }
+        if (['task', 'habit', 'home', 'bank', 'stats', 'calendar'].includes(here().id) || Market.isPage(here())) refresh()
+      }
       d = today()
     }
   }

@@ -196,7 +196,7 @@ function calendar(h) {
     let a = plan(v)
     return a.length ? (a.every((x) => done(x, v)) ? 'hit' : a.some((x) => done(x, v)) ? 'partial' : 'plan') : ''
   })
-  out += `<div class="pad"><div class="flex">${fieldDate('jump', d, '')}${act('Сегодня', 'day:' + today())}</div>${split('Заработок за день', money(income(d, d)))}</div>`
+  out += `<div class="pad"><div class="flex">${fieldDate('jump', d, '')}${act('Сегодня', 'day:' + today())}</div>${split('Заработок за день', money(income(d, d)))}${Market.calendar(d)}</div>`
   for (let kind of ['task', 'habit']) {
     let items = xs.filter((x) => x.kind === kind)
     out +=

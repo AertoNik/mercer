@@ -6,7 +6,7 @@ function transactions(items) {
       .reverse()
       .map(
         (l) =>
-          `<div class="row"><div class="content">${esc(l.title)}<small>${esc({ task: 'Задача', habit: 'Привычка', promotion: 'Повышение', purchase: 'Покупка', reward: 'Награда', undo: 'Отмена' }[l.type])} · ${l.date}</small></div><b class="${l.amount > 0 ? 'gain' : 'danger'}">${l.amount > 0 ? '+' : ''}${money(l.amount)}</b></div>`,
+          `<div class="row"><div class="content">${esc(l.title)}<small>${esc({ task: 'Задача', habit: 'Привычка', promotion: 'Повышение', purchase: 'Покупка', reward: 'Награда', undo: 'Отмена', ...MarketBook.labels }[l.type])} · ${l.date}</small></div><b class="${l.amount > 0 ? 'gain' : 'danger'}">${l.amount > 0 ? '+' : ''}${money(l.amount)}</b></div>`,
       )
       .join('') || emptyMsg('Здесь появятся операции.')
   )
@@ -16,9 +16,9 @@ function bank() {
     t = today()
   layout(
     'MERCER Private Bank',
-    `<div class="pad">${Catalog.card()}<div class="flex">${act('Все карты', 'go:cards')}${act('Перевернуть', 'flipCard')}</div><h3>${split('Баланс', money(v.balance))}</h3>${v.balance < 0 ? '<p class="danger">После отмены баланс отрицательный. Покупки временно недоступны.</p>' : ''}${act('MERCER Boutique  ›', 'go:shop', 'btn primary')}${split('Сегодня', money(income(t, t)))}${split('В этом месяце', money(income(t.slice(0, 7) + '-01', t)))}${split('За всё время', money(v.salary + v.bonus))}<details><summary>Состав баланса</summary>${split('Зарплата', money(v.salary))}${split('Премии', money(v.bonus))}${split('Покупки', money(v.spent))}</details><small>Все суммы виртуальные.</small></div>${title('История операций')}${transactions(db.ledger)}`,
+    `<div class="pad">${Catalog.card()}<div class="flex">${act('Все карты', 'go:cards')}${act('Перевернуть', 'flipCard')}</div><h3>${split('Баланс', money(v.balance))}</h3>${v.balance < 0 ? '<p class="danger">После отмены баланс отрицательный. Покупки временно недоступны.</p>' : ''}${Market.bankButton()}${split('Сегодня', money(income(t, t)))}${split('В этом месяце', money(income(t.slice(0, 7) + '-01', t)))}${split('За всё время', money(v.salary + v.bonus))}<details><summary>Состав баланса</summary>${split('Зарплата', money(v.salary))}${split('Премии', money(v.bonus))}${split('Бутик и награды', money(v.spent))}${split('Операции Market', money(v.marketNet))}</details><small>Все суммы виртуальные.</small></div>${title('История операций')}${transactions(db.ledger)}`,
     'Магазин',
-    'go:shop',
+    'go:market',
   )
 }
 function progress() {
@@ -32,7 +32,7 @@ function career() {
   let { level, count, salary } = totals()
   layout(
     'Карьера',
-    `<div class="pad"><div class="plaque paper"><div class="brand">MERCER CORPORATION</div><div><b>${esc(person().slice(0, 32))}</b><br><span>${ranks[level][0].toUpperCase()}</span></div><span>MANHATTAN &nbsp; · &nbsp; NEW YORK</span></div><h3>${ranks[level][1]}</h3>${split('Карьерный заработок', money(salary))}${split('Активные дни', count)}${progress()}${act('Письма от MERCER', 'go:letters')}<details><summary>Должности и условия</summary>${ranks.map((r, i) => split(r[1], money(threshold(i)[0]) + ' · ' + threshold(i)[1] + ' дн.')).join('')}</details></div>${title('Повышения')}${transactions(db.ledger.filter((l) => l.type === 'promotion'))}`,
+    `<div class="pad">${Market.businessCard(level)}<h3>${ranks[level][1]}</h3>${split('Карьерный заработок', money(salary))}${split('Активные дни', count)}${progress()}${act('Письма от MERCER', 'go:letters')}<details><summary>Должности и условия</summary>${ranks.map((r, i) => split(r[1], money(threshold(i)[0]) + ' · ' + threshold(i)[1] + ' дн.')).join('')}</details></div>${title('Повышения')}${transactions(db.ledger.filter((l) => l.type === 'promotion'))}`,
     'Профиль',
     'go:profile',
     pad(level + 1) + ' / 10',
@@ -188,6 +188,7 @@ function metrics() {
   layout('Показатели', out, 'Добавить', 'submit')
 }
 function financeView(h) {
+  if (Market.view(h)) return true
   switch (h.id) {
     case 'bank':
       bank()
@@ -222,6 +223,7 @@ function financeView(h) {
   return true
 }
 async function financeAction(a, b) {
+  if(await Market.handle(a,b))return true
   switch (a) {
     case 'preview':
       Catalog.preview(b)

@@ -1,0 +1,507 @@
+/* Mobile portal, 2005. The handset chrome outside the page keeps its own palette. */
+.wap {
+  flex: 1;
+  min-width: 0;
+  color: #1b2e44;
+  background: #f8f9fb;
+  font:
+    15px/1.34 Tahoma,
+    Arial,
+    sans-serif;
+}
+.wap button {
+  font-family: inherit;
+}
+.address {
+  padding: 6px 10px;
+  background: linear-gradient(#fff, #cbd6e2);
+  color: #445a74;
+  border-bottom: 1px solid #889db5;
+  box-shadow: inset 0 -1px 0 white;
+  font: 12px/1.4 monospace;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.address b {
+  font: bold 10px Arial;
+  color: white;
+  background: #327445;
+  border: 1px solid #25522b;
+  padding: 1px 3px;
+  border-radius: 3px;
+}
+.address i {
+  margin-left: auto;
+  font: italic bold 12px Georgia;
+  color: #34557a;
+}
+.storeLogo {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(105deg, #031432, #21528c);
+  overflow: hidden;
+  height: clamp(94px, 15dvh, 136px);
+  color: white;
+  padding: 10px 0 9px 15px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.storeLogo img,
+.storeLogo:before,
+.storeLogo:after {
+  position: absolute;
+  right: 0;
+  inset-block: 0;
+  height: 100%;
+  width: 72%;
+  object-fit: cover;
+  z-index: -2;
+}
+.storeLogo:after {
+  content: '';
+  width: 100%;
+  z-index: -1;
+  background:
+    linear-gradient(105deg, #092347 10%, #104783 28%, transparent 67%),
+    linear-gradient(transparent 60%, #041c3ce0);
+}
+.storeLogo:before {
+  content: '';
+  width: 100%;
+  background: repeating-linear-gradient(0deg, #ffffff18 0 1px, transparent 1px 3px);
+  z-index: -1;
+}
+.storeLogo strong {
+  font: 700 clamp(21px, 6vw, 28px)/1 Georgia;
+  letter-spacing: 1px;
+  text-shadow: 1px 2px 2px #031429;
+}
+.storeLogo strong i {
+  font: italic 29px/1 Georgia;
+  letter-spacing: 0;
+  color: #ffda7b;
+}
+.storeLogo span {
+  margin-top: 8px;
+  font: bold 10px Arial;
+  letter-spacing: 1.5px;
+  color: #d2e4fd;
+}
+.depart {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid #6e7f95;
+  padding: 7px;
+  gap: 6px;
+  background: #d0deec;
+}
+.depart button,
+.nextPhoto {
+  border-radius: 4px;
+  border: 1px solid #22446b;
+  background: linear-gradient(#5d8abd, #366698 49%, #204c80 50%, #2c6398);
+  color: #fff;
+  font-weight: bold;
+  min-height: 44px;
+  box-shadow: inset 0 1px #ffffffaa;
+  text-shadow: 0 1px #142948;
+}
+.depart button:first-child {
+  background: linear-gradient(#ffe6a5, #ffc356 48%, #ed9c24 51%, #ffc85c);
+  color: #402709;
+  text-shadow: 0 1px #fff7;
+  border-color: #ae731c;
+}
+.bluebar {
+  font:
+    bold 14px Tahoma,
+    Arial;
+  padding: 7px 11px;
+  color: #fff;
+  margin: 0;
+  background: linear-gradient(#42638b, #203f67);
+  border-block: 1px solid #17304d;
+  text-shadow: 0 1px #1c2d46;
+}
+.wapLink {
+  border: 0;
+  border-bottom: 1px solid #a2b5cb;
+  background: linear-gradient(white, #edf2f8);
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  width: 100%;
+  min-height: 48px;
+  color: #134e90;
+}
+.wapLink b,
+.wap a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: #134e90;
+}
+.wapLink em {
+  font: 700 17px Arial;
+  color: #47647f;
+  white-space: nowrap;
+}
+.wapLink:active,
+.depart button:active {
+  filter: brightness(0.85);
+}
+.wapLink span {
+  min-width: 0;
+  flex: 1;
+}
+.wapLink.category img {
+  width: 53px;
+  height: 43px;
+  object-fit: cover;
+}
+.wapLink.listing img {
+  width: 30%;
+  height: clamp(65px, 20vw, 89px);
+  object-fit: contain;
+}
+.wapLink img {
+  padding: 2px;
+  background: #fff;
+  box-shadow: 0 1px 2px #2344;
+  border: 1px solid #abbcd1;
+}
+.wapLink strong {
+  color: #8e3b16;
+  display: block;
+  font-size: 14px;
+}
+#page .wap small,
+.finePrint,
+.wpSource {
+  color: #485d72;
+  font-size: 13px;
+  line-height: 1.4;
+}
+#page .wapLink small {
+  display: block;
+  margin: 3px 0;
+}
+.finePrint,
+.wpSource {
+  padding: 12px;
+}
+.wap .alarm {
+  color: #7a3104;
+  background: linear-gradient(#fff9d9, #ffe1a8);
+  font-size: 14px;
+  border-color: #cfad69;
+}
+.wpSort {
+  background: #dee6f0;
+  padding: 4px 10px;
+}
+.wpSort label,
+.wpPager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.wpSort label {
+  flex-direction: row;
+}
+.wpSort select {
+  width: auto;
+  min-width: 0;
+  min-height: 38px;
+  padding: 3px;
+  font-size: 14px;
+}
+.wpPager {
+  padding: 8px 10px;
+}
+.wpPager button {
+  min-width: 54px;
+  font-size: 22px;
+}
+.wpImage {
+  position: relative;
+  border-bottom: 1px solid #92a4ba;
+  padding: 4px;
+  background: white;
+}
+.zoomPhoto {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: #fff;
+  border: 0;
+  cursor: zoom-in;
+}
+.zoomPhoto img {
+  display: block;
+  width: 100%;
+  height: clamp(130px, 24dvh, 222px);
+  object-fit: contain;
+}
+.nextPhoto {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  min-height: 36px;
+  font-size: 13px;
+  padding-inline: 11px;
+}
+.bigPhoto {
+  text-align: center;
+  padding-bottom: 14px;
+}
+.bigPhoto img {
+  width: 100%;
+  max-height: 55dvh;
+  object-fit: contain;
+  display: block;
+  background: white;
+  margin-bottom: 10px;
+}
+.productBody {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 8px 12px 12px;
+}
+.productTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font: bold 19px Georgia;
+  color: #133b6e;
+}
+.star {
+  background: linear-gradient(#fff, #dae4ee);
+  border: 1px solid #8d9db3;
+  border-radius: 5px;
+  color: #445a77;
+  min-width: 44px;
+  height: 44px;
+  font: 25px Arial;
+}
+.star[aria-pressed='true'] {
+  color: #a85800;
+  background: #ffedbb;
+}
+.wap details {
+  border-top: 1px solid #bccbdc;
+  background: #eef3fa;
+}
+.wap summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #12426f;
+  min-height: 27px;
+}
+.source {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  padding-top: 5px;
+}
+.capital {
+  background: radial-gradient(ellipse at top right, #3e74a7, #12315b);
+  color: white;
+  padding: 14px;
+  line-height: 1.55;
+}
+.capital strong {
+  display: block;
+  font: 26px Georgia;
+  margin: 5px 0 12px;
+}
+#page .capital small {
+  letter-spacing: 2px;
+  color: #ffe4a1;
+}
+.wap .receipt {
+  margin: 8px 10px;
+}
+/* Business stationery. The rank is derived from posted promotions. */
+.paper.rankCard {
+  --foil: #3e4650;
+  --stock: #fff;
+  --inkCard: #22252c;
+  background: linear-gradient(136deg, #ffffff15, transparent 65%, #0000000a), var(--stock);
+  border: 1px solid #b4b2a9;
+  color: var(--inkCard);
+  text-shadow: none;
+  aspect-ratio: 1.77;
+  container-type: inline-size;
+  align-items: flex-start;
+  text-align: left;
+  padding: 5%;
+  font-family: Georgia, serif;
+}
+.callingBrand {
+  font-size: clamp(14px, 6cqw, 25px);
+  color: var(--foil);
+  letter-spacing: 0.19em;
+  line-height: 1;
+}
+.callingBrand span {
+  display: block;
+  font: 8px/1.9 Arial;
+  letter-spacing: 0.07em;
+}
+.callingName {
+  max-width: 100%;
+  font-size: clamp(15px, 6cqw, 23px);
+  line-height: 1.24;
+}
+.callingName b {
+  display: block;
+  max-width: 100%;
+  font-size: 1.14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.callingName span,
+.paper .callingFoot {
+  display: block;
+  font: clamp(10px, 4cqw, 14px)/1.5 Arial;
+  letter-spacing: 0.09em;
+}
+.paper .callingFoot {
+  font-size: clamp(8px, 3cqw, 11px);
+  color: var(--foil);
+  letter-spacing: 0.19em;
+}
+.crest {
+  position: absolute;
+  right: 5%;
+  top: 9%;
+  height: 15cqw;
+  min-width: 15cqw;
+  display: grid;
+  place-items: center;
+  font: italic bold 8cqw/1 Georgia;
+  color: var(--foil);
+  border: 1px solid;
+  border-radius: 50%;
+}
+.rankCard.rank1 {
+  --stock: #fff9e6;
+  --foil: #6b5135;
+  border-left: 5px solid #ab9566;
+}
+.rankCard.rank2 {
+  --stock: #f5f1e8;
+  --foil: #424447;
+  text-shadow:
+    0 1px 0 white,
+    0 -1px 0 #0002;
+  box-shadow:
+    inset 0 0 0 5px #fff5,
+    2px 4px 10px #0003;
+}
+.rankCard.rank3 {
+  --stock: linear-gradient(125deg, #f5f9fa, #dde3ed);
+  --foil: #445876;
+  --inkCard: #183153;
+  border-top: 5px solid #7d90a5;
+}
+.rankCard.rank4 {
+  --stock: #fff9e9;
+  --foil: #756342;
+  box-shadow:
+    inset 0 0 0 4px #fff9e9,
+    inset 0 0 0 5px #c2ae81,
+    2px 4px 12px #0003;
+}
+.rankCard.rank5 {
+  --stock: #f4ebd6;
+  --foil: #876419;
+  --inkCard: #3c301f;
+  border-bottom: 6px double #ab8840;
+}
+.rankCard.rank6 {
+  --stock: linear-gradient(124deg, #183654, #0b192e);
+  --foil: #c7dae8;
+  --inkCard: #fafafa;
+}
+.rankCard.rank7 {
+  --stock: linear-gradient(120deg, #101012, #292a2c, #101011);
+  --foil: #ebc779;
+  --inkCard: #fff3d7;
+  border-color: #957b4c;
+}
+.rankCard.rank8 {
+  --stock: linear-gradient(105deg, #b1b9c6, #fff 26%, #c3cad1 54%, #f8faff 80%, #b3bec9);
+  --inkCard: #142334;
+  --foil: #3e4e63;
+  border: 4px double #8a939d;
+}
+.rankCard.rank9 {
+  --stock: radial-gradient(circle at 70% 25%, #53242a, #230e18 76%);
+  --inkCard: #fff1d3;
+  --foil: #f9d890;
+  box-shadow:
+    inset 0 0 0 4px #26101a,
+    inset 0 0 0 5px #be924f,
+    inset 0 0 0 8px #331c22,
+    inset 0 0 0 9px #aa80444d,
+    3px 5px 13px #0005;
+  border-color: #b28e58;
+}
+.rankCard:is(.rank6, .rank7, .rank8, .rank9) .callingName {
+  padding-left: 4%;
+  border-left: 2px solid var(--foil);
+}
+.rankCard:is(.rank3, .rank6) .crest {
+  border-radius: 0;
+  border-width: 2px;
+}
+.rankCard:is(.rank4, .rank5, .rank7) .crest {
+  border: 3px double;
+}
+.rankCard.rank8 .crest {
+  border: 3px double;
+  border-radius: 50% 50% 20% 20%;
+}
+.rankCard.rank9 .crest {
+  border: 3px double;
+  font-size: 6cqw;
+  box-shadow: 0 0 0 2px #b28e5838;
+}
+.rankCard:is(.rank6, .rank7, .rank9):before {
+  mix-blend-mode: screen;
+  opacity: 0.13;
+}
+.rankCard:is(.rank5, .rank7, .rank9) .callingBrand {
+  font-weight: bold;
+  background: linear-gradient(110deg, var(--foil), #fff1b1 35%, #b98b42 48%, var(--foil));
+  background-clip: text;
+  color: transparent;
+}
+.rankCard.rank5 .callingBrand {
+  background: none;
+  color: var(--foil);
+}
+@media (max-width: 355px) {
+  .wapLink {
+    padding: 8px;
+    gap: 6px;
+  }
+  .wapLink.listing img {
+    width: 27%;
+  }
+  .wapLink b {
+    font-size: 14px;
+  }
+  .productBody {
+    padding: 7px 9px;
+  }
+}

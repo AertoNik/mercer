@@ -127,11 +127,17 @@ function validate(data) {
   }
   for (let x of data.metrics) check(str(x.name) && num(x.value))
   for (let x of data.rewards) check(str(x.name) && cash(x.price))
+  const market = MarketBook.blank()
+  if (data.favorites !== undefined)
+    check(arr(data.favorites) && new Set(data.favorites).size===data.favorites.length &&
+      data.favorites.every(id=>MarketData.byId.has(id)))
   let level = 0,
     balance = 0
   for (let l of data.ledger) {
     check(str(l.title) && str(l.time) && num(Date.parse(l.time)) && int(l.amount) && str(l.ref))
-    if (l.type === 'promotion') {
+    if (MarketBook.accepts(l.type)) {
+      try { MarketBook.apply(market,l,balance,true) } catch { check(false) }
+    } else if (l.type === 'promotion') {
       level++
       check(level < ranks.length && l.ref === 'rank' + level && l.amount === level * 50000)
     } else if (l.type === 'purchase') {
@@ -275,10 +281,12 @@ function fileExport(str) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
 function previewSave(data) {
-  const v = totals(data)
+  const v = totals(data), book = MarketBook.read(data)
+  const expiring = [...book.active.values()].filter(c=>today()>=c.until)
+  const refunds = expiring.reduce((sum,c)=>sum+c.deposit,0)
   go('restore', {
     data,
-    summary: `<div class="pad"><h3>Проверка копии</h3>${split('Задачи', data.items.filter((x) => x.kind === 'task' && !x.removed).length)}${split('Привычки', data.items.filter((x) => x.kind === 'habit' && !x.removed).length)}${split('Заметки и дневник', data.notes.length + data.diary.length)}${split('Баланс', money(v.balance))}${split('Должность', ranks[v.level][1])}<p>Восстановление полностью заменит текущие записи. Перед заменой сохраните их в отдельный файл.</p>${act('Скачать текущие данные', 'export')}${act('Заменить данные', 'replace', 'btn danger')}</div>`,
+    summary: `<div class="pad"><h3>Проверка копии</h3>${split('Задачи', data.items.filter((x) => x.kind === 'task' && !x.removed).length)}${split('Привычки', data.items.filter((x) => x.kind === 'habit' && !x.removed).length)}${split('Заметки и дневник', data.notes.length + data.diary.length)}${split('Баланс', money(v.balance+refunds))}${split('Должность', ranks[v.level][1])}${book.owned.size?split('Имущество',book.owned.size):''}${book.active.size?split('Действующие договоры',book.active.size-expiring.length):''}${expiring.length?'<p>При восстановлении закроются истёкшие договоры ('+expiring.length+'). Возврат залогов учтён в балансе.</p>':''}<p>Восстановление полностью заменит текущие записи. Перед заменой сохраните их в отдельный файл.</p>${act('Скачать текущие данные', 'export')}${act('Заменить данные', 'replace', 'btn danger')}</div>`,
   })
 }
 function storageView() {
@@ -304,7 +312,7 @@ function settingsView(h) {
         .map(([id, v]) => act(v + '  ›', 'go:' + id))
         .join(
           '',
-        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 1.2 · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
+        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.0 · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
       'Профиль',
       'go:profile',
     )
@@ -361,7 +369,7 @@ function settingsView(h) {
       reduce: 'Сократить анимации',
     }))
       out += check(v, k, s[k])
-    out += act('Моя коллекция', 'go:collection') + act('Оформление в магазине', 'go:shop')
+    out += act('Моя коллекция', 'go:collection') + act('MERCER Boutique', 'go:shop')
   } else if (h.id === 'audio') {
     name = 'Звук'
     out =
@@ -445,6 +453,7 @@ async function settingsAction(a) {
         const snapshot = validate(here().data)
         await Store.save(() => {
           db = snapshot
+          MarketBook.settle()
         })
         home()
         rephone()
