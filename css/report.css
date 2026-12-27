@@ -1,0 +1,95 @@
+/* OS 2.5 — raised soft keys and a segmented LCD scale. */
+.reportTop {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.reportTop .statRing {
+  margin: 0 auto 4px;
+}
+.reportLink,
+.goalSlip,
+.reportVolume {
+  border: 1px solid #8495a2;
+  border-radius: 5px;
+  background: linear-gradient(#fff, #d7e0e7);
+  color: #162c3d;
+  box-shadow:
+    inset 0 1px #fff,
+    0 1px 2px #0002;
+}
+.reportLink {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 14px;
+}
+.reportLink + .reportLink {
+  margin-top: 5px;
+}
+.reportLink:disabled {
+  color: #60717d;
+}
+.reportVolume {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  font-size: 14px;
+  background: linear-gradient(#f5f8fa, #dde6eb);
+}
+.reportRow {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+}
+.goalLink {
+  background: transparent;
+  border: 0;
+  display: block;
+  min-height: 36px;
+  padding: 5px 1px;
+  text-align: left;
+  font-size: 14px;
+  color: #214c71;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.goalSlip {
+  display: grid;
+  gap: 5px;
+  padding: 9px 11px;
+  text-align: left;
+  font-size: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.goalSlip > span:first-child {
+  color: #3d5464;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.goalSlip strong {
+  font-size: 16px;
+}
+.goalSlip > i {
+  border: 1px solid #667782;
+  background: #c1cdd2;
+  box-shadow: inset 0 1px 3px #0003;
+}
+.goalSlip > i > i {
+  display: block;
+  height: 9px;
+  background:
+    repeating-linear-gradient(to right, transparent 0 8px, #d5e1d9 8px 10px),
+    linear-gradient(#82b589, #35714a);
+}
+.goalSlip > b {
+  color: #25583d;
+}

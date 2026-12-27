@@ -583,8 +583,13 @@ async function organizerSubmit(form, f) {
     }
     if (!Number.isInteger(data.category) || data.category < 0 || data.category >= db.categories.length)
       throw Error('Выберите категорию')
-    if (x) Object.assign(x, data)
-    else db.items.push(data)
+    if (x) {
+      // Older marks predate unit snapshots. Preserve their last known unit before a change.
+      if (habit && (data.unit !== x.unit || data.custom !== x.custom))
+        for (const m of Object.values(db.marks))
+          if (m.id === x.id && m.unit === undefined) Object.assign(m, { unit: x.unit, custom: x.custom })
+      Object.assign(x, data)
+    } else db.items.push(data)
   })
   Sound.play('save')
   path.pop()

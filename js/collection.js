@@ -174,7 +174,7 @@ const Catalog = (() => {
         ? `<i class="miniCard ${id}"></i>`
         : `<i data-sample="${id}" class="sample" style="--chip:${color[id] || '#657585'}"></i>`
     const date = owned && db.ledger.find((l) => l.type === 'purchase' && l.ref === id)?.date
-    return `<div class="product ${phone ? 'unit' : ''}">${image}<div class="productDetails"><div class="between"><b>${esc(name)}</b>${owned ? '<small>' + (date ? esc(date) : 'В комплекте') + '</small>' : ''}</div><small>${esc(note)}</small><div class="flex">${!free || group === 'Карты' ? buttonPreview(id, group) : ''}${controls(id, owned, selected)}</div></div></div>`
+    return `<div class="product ${phone ? 'unit' : ''}">${image}<div class="productDetails"><div class="between"><b>${esc(name)}</b>${owned ? '<small>' + (date ? esc(date) : 'В комплекте') + '</small>' : ''}</div><small>${esc(note)}</small><div class="flex">${!free || group === 'Карты' ? buttonPreview(id, group) : ''}${controls(id, owned, selected)}</div>${owned ? '' : Goals.control('shop', id)}</div></div>`
   }
   function catalogue(h, ownedOnly = false) {
     const group = h.filter || (ownedOnly ? 'Телефоны' : 'Звуки')

@@ -16,7 +16,7 @@ function bank() {
     t = today()
   layout(
     'MERCER Private Bank',
-    `<div class="pad">${Catalog.card()}<div class="flex">${act('Все карты', 'go:cards')}${act('Перевернуть', 'flipCard')}</div><h3>${split('Баланс', money(v.balance))}</h3>${v.balance < 0 ? '<p class="danger">После отмены баланс отрицательный. Покупки временно недоступны.</p>' : ''}${Market.bankButton()}${act('MERCER Securities  ›','go:broker','btn primary')}${split('Сегодня', money(income(t, t)))}${split('В этом месяце', money(income(t.slice(0, 7) + '-01', t)))}${split('За всё время', money(v.salary + v.bonus))}<details><summary>Состав баланса</summary>${split('Зарплата', money(v.salary))}${split('Премии', money(v.bonus))}${split('Бутик и награды', money(v.spent))}${split('Операции Market', money(v.marketNet))}${split('Операции Securities', money(v.investmentNet))}</details><small>Все суммы виртуальные.</small></div>${title('История операций')}${transactions(db.ledger.filter((l) => !['reminder', 'takeoff', 'landed'].includes(l.type)))}`,
+    `<div class="pad">${Catalog.card()}<div class="flex">${act('Все карты', 'go:cards')}${act('Перевернуть', 'flipCard')}</div><h3>${split('Баланс', money(v.balance))}</h3>${v.balance < 0 ? '<p class="danger">После отмены баланс отрицательный. Покупки временно недоступны.</p>' : ''}${Goals.bank(v.balance)}${Market.bankButton()}${act('MERCER Securities  ›','go:broker','btn primary')}${split('Сегодня', money(income(t, t)))}${split('В этом месяце', money(income(t.slice(0, 7) + '-01', t)))}${split('За всё время', money(v.salary + v.bonus))}<details><summary>Состав баланса</summary>${split('Зарплата', money(v.salary))}${split('Премии', money(v.bonus))}${split('Бутик и награды', money(v.spent))}${split('Операции Market', money(v.marketNet))}${split('Операции Securities', money(v.investmentNet))}</details><small>Все суммы виртуальные.</small></div>${title('История операций')}${transactions(db.ledger.filter((l) => !['reminder', 'takeoff', 'landed'].includes(l.type)))}`,
     'Магазин',
     'go:market',
   )
@@ -65,7 +65,7 @@ function shop(h) {
   if (h.tab === 'reward') {
     html += `<form>${input('Личная награда', 'name', '', 'text', 'required maxlength="120"')}${input('Цена в $', 'price', 25, 'number', 'min="0.01" max="10000000" step=".01" required')}<button class="btn primary">Создать награду</button></form>`
     for (let r of db.rewards)
-      html += `<div class="row"><div class="content">${esc(r.name)}</div>${act(money(r.price), 'reward:' + r.id)}${act('×', 'forget:' + r.id, 'btn danger', 'aria-label="Удалить награду"')}</div>`
+      html += `<div class="row"><div class="content">${esc(r.name)}${r.price ? Goals.control('reward', r.id) : ''}</div>${act(money(r.price), 'reward:' + r.id)}${act('×', 'forget:' + r.id, 'btn danger', 'aria-label="Удалить награду"')}</div>`
   } else {
     html += Catalog.catalogue(h)
   }
@@ -101,22 +101,14 @@ function radar(entries) {
   return `<svg class="chart radar" viewBox="0 0 280 260">${[25, 50, 75, 100].map((r) => `<polygon points="${ring(r)}" stroke="#9aacbb" fill="none"/>`).join('')}${entries.map((_, i) => `<path d="M140 130L${point(i, 100).join(' ')}" stroke="#a3b1be"/><text x="${point(i, 119)[0]}" y="${point(i, 119)[1] + 5}" text-anchor="middle" fill="#283e51">${i + 1}</text>`).join('')}<polygon points="${ring()}" fill="#4786a388" stroke="#255771" stroke-width="2"/></svg>`
 }
 function stats(h) {
-  h.tab ??= '7'
-  const t = today(),
-    v = totals(),
-    start = {
-      1: t,
-      7: shift(t, -6),
-      30: shift(t, -29),
-      m: t.slice(0, 7) + '-01',
-      all: db.items.reduce((s, x) => (x.date < s ? x.date : s), db.created),
-    }[h.tab]
-  let html = tabs({ 1: 'День', 7: '7 дн.', 30: '30 дн.', m: 'Месяц', all: 'Всё' }, 'tab', h.tab)
+  const { start, t, nav } = Report.range(h)
+  let html = nav
   let data = [],
     cats = db.categories.map(() => [0, 0]),
     tasks = 0,
     hits = 0,
     habits = 0,
+    habitHits = 0,
     active = 0,
     count = 0
   for (let d of dates(start, t)) {
@@ -124,14 +116,17 @@ function stats(h) {
       planned = 0
     for (let x of plan(d)) {
       planned++
-      let ok = Number(done(x, d)),
-        j = mark(x, d)?.category ?? x.category
+      const m = mark(x, d),
+        ok = Number(!!m?.done),
+        j = m?.category ?? x.category
       cats[j][0]++
       cats[j][1] += ok
       n += ok
       count++
-      if (x.kind === 'habit') habits += ok
-      else {
+      if (x.kind === 'habit') {
+        habits++
+        habitHits += ok
+      } else {
         tasks++
         hits += ok
       }
@@ -139,19 +134,19 @@ function stats(h) {
     data.push({ n, d, planned })
     if (n) active++
   }
-  let best = data.reduce((a, b) => (a.n >= b.n ? a : b)),
-    pct = Math.round((hits * 100) / (tasks || 1))
+  let best = data.reduce((a, b) => (a.n >= b.n ? a : b))
   let earnings = income(start, t)
-  html += `<div class="pad">${act('Мои показатели', 'go:metrics')}`
+  html += '<div class="pad">'
   if (!count) html += emptyMsg('Нет запланированных действий за выбранный период.')
   else {
-    html += `<div class="between"><div class="statRing" style="background:conic-gradient(#37698a ${pct}%,#c8d1d9 0)"><b>${tasks ? pct + '%' : '—'}</b></div><div>Задачи · ${hits} из ${tasks}<br>Привычки · ${habits}<br>Активных дней · ${active}</div></div>${split('Заработано', money(earnings))}${split('В среднем за день', money(Math.round(earnings / data.length)))}${best.n ? split('Лучший день', short(best.d) + ' · ' + best.n) : ''}<b>Выполнено по дням</b>`
+    html += Report.summary(tasks, hits, habits, habitHits, active)
+    html += `${split('Заработано', money(earnings))}${split('В среднем за день', money(Math.round(earnings / data.length)))}${best.n ? split('Лучший день', short(best.d) + ' · ' + best.n) : ''}<b>Выполнено по дням</b>`
     const stride = Math.ceil(data.length / 45),
       arr = []
     for (let i = 0; i < data.length; i += stride)
       arr.push(data.slice(i, i + stride).reduce((a, b) => a + b.n, 0))
     html += plot(arr, true) + `<small>${start} — ${t} · интервал ${stride} дн.</small>`
-    html += `<details><summary>Активность и серии</summary><div class="days">${data
+    html += `<details><summary>Активность и текущие серии</summary><div class="days">${data
       .slice(-56)
       .map(
         (x) =>
@@ -172,7 +167,7 @@ function stats(h) {
         )
         .join('')
   }
-  html += act('Категории', 'go:categories') + progress() + '</div>'
+  html += act('Мои показатели', 'go:metrics') + act('Категории', 'go:categories') + progress() + '</div>'
   layout('Статистика', html, 'Показатели', 'go:metrics')
 }
 function metrics() {
@@ -257,6 +252,12 @@ function financeView(h) {
     case 'stats':
       stats(h)
       break
+    case 'breakdown':
+      Report.view(h)
+      break
+    case 'savings':
+      Goals.view()
+      break
     case 'metrics':
       metrics()
       break
@@ -268,7 +269,9 @@ function financeView(h) {
   }
   return true
 }
-async function financeAction(a, b) {
+async function financeAction(a, b, c) {
+  if (await Goals.handle(a, b, c)) return true
+  if (Report.handle(a, b)) return true
   if (await WallStreet.handle(a, b)) return true
   if (await Market.handle(a, b)) return true
   switch (a) {
@@ -320,6 +323,7 @@ async function financeAction(a, b) {
       if (confirm('Удалить запись?')) {
         let k = a === 'forget' ? 'rewards' : 'metrics'
         await Store.save(() => {
+          if (a === 'forget') Goals.clear('reward', b)
           db[k] = db[k].filter((x) => x.id !== b)
         })
         refresh()

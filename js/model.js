@@ -230,6 +230,7 @@ function income(d = '', to = '9999') {
 }
 function logOperation(entry) {
   db.ledger.push(entry)
+  if (db.savingGoal) Goals.purchased(entry)
   db.smsUnread ??= []
   db.smsUnread.push(entry.id)
 }
@@ -300,6 +301,7 @@ function record(x, d, value) {
       date: d,
       id: x.id,
       value,
+      ...(x.kind === 'habit' ? { unit: x.unit, custom: x.custom } : {}),
       done: yes,
       amount: yes ? reward : 0,
       category: x.category,

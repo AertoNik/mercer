@@ -555,7 +555,7 @@ const Market = (() => {
     screen(
       'Предложение',
       `${x.premium ? collectionBand : ''}${gallery(h, x)}<div class="productBody"><div class="productTitle"><b>${esc(x.name)}</b>${act(fav(x.id) ? '★' : '☆', 'star', 'star', 'aria-label="Избранное" aria-pressed="' + fav(x.id) + '"')}</div>
-      ${x.year ? '<div class="wpMileage">' + odometer(x) + '</div>' : ''}<small>${esc(x.details)}</small>${nav}${deal}${x.note ? `<div class="wpNote">${esc(x.note)}</div>` : ''}${info(x)}</div>`,
+      ${x.year ? '<div class="wpMileage">' + odometer(x) + '</div>' : ''}<small>${esc(x.details)}</small>${nav}${deal}${!rent && !o && !c && !x.retired && !x.monthly && x.price ? Goals.control('market', x.id) : ''}${x.note ? `<div class="wpNote">${esc(x.note)}</div>` : ''}${info(x)}</div>`,
       'Фото',
       'photo',
     )
