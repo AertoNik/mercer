@@ -201,6 +201,7 @@ function totals(data = db) {
     bonus = 0,
     spent = 0,
     marketNet = 0,
+    investmentNet = 0,
     level = 0
   for (let l of data.ledger) {
     balance += l.amount
@@ -209,6 +210,7 @@ function totals(data = db) {
       level++
     } else if (l.type === 'purchase' || l.type === 'reward') spent -= l.amount
     else if (MarketBook.accepts(l.type)) marketNet += l.amount
+    else if (Securities.accepts(l.type)) investmentNet += l.amount
     else salary += l.amount
   }
   const count = new Set(
@@ -216,7 +218,7 @@ function totals(data = db) {
       .filter((m) => m.done)
       .map((m) => m.date),
   ).size
-  return { balance, salary, bonus, spent, marketNet, level, count }
+  return { balance, salary, bonus, spent, marketNet, investmentNet, level, count }
 }
 function income(d = '', to = '9999') {
   return db.ledger.reduce(

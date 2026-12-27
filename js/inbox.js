@@ -6,6 +6,7 @@ const Inbox = (() => {
     hr: 'MERCER HR',
     boutique: 'MERCER Boutique',
     market: 'MERCER Market',
+    securities: 'MERCER Securities',
   }
   const openEnvelope = `<svg class="smsIcon" viewBox="0 0 24 20" aria-hidden="true" shape-rendering="crispEdges">
   <path d="M1 9L12 1L23 9V19H1Z" fill="#95adbd" stroke="#465565"/>
@@ -13,13 +14,15 @@ const Inbox = (() => {
   <path d="M1 9L12 15L23 9V19H1Z" fill="#d5e3ea" stroke="#4c6172"/><path d="M1 19L9 14M23 19L15 14" stroke="#728594"/></svg>`
   const unread = () => db.smsUnread?.length || 0
   const source = (l) =>
-    MarketBook.accepts(l.type)
-      ? 'market'
-      : l.type === 'promotion'
-        ? 'hr'
-        : l.type === 'purchase'
-          ? 'boutique'
-          : 'bank'
+    Securities.accepts(l.type)
+      ? 'securities'
+      : MarketBook.accepts(l.type)
+        ? 'market'
+        : l.type === 'promotion'
+          ? 'hr'
+          : l.type === 'purchase'
+            ? 'boutique'
+            : 'bank'
   const time = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes())
   const dateText = (d) => pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getFullYear())
   const shortTime = (d) =>
@@ -56,6 +59,7 @@ const Inbox = (() => {
     return [...map.values()].reverse()
   }
   function body(g, { l, balance }) {
+    if (g.sender === 'securities') return Securities.sms(l)
     if (g.sender === 'market') return Market.message(l)
     if (g.sender === 'boutique') return Catalog.sms(l)
     if (g.sender === 'hr') {

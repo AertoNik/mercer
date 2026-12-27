@@ -231,7 +231,8 @@ $('#work').onclick = (e) => {
   if (!btn) return
   Sound.unlock()
   const key = btn.dataset.a
-  if (!['back', 'tick', 'leaf'].includes((key === 'center' ? footerAction : key).split(':')[0])) Sound.play('confirm')
+  if (!['back', 'tick', 'leaf'].includes((key === 'center' ? footerAction : key).split(':')[0]))
+    Sound.play('confirm')
   if (key === 'center' && footerAction === 'submit') return page.querySelector('form').requestSubmit()
   run(() => dispatch(key))
 }
@@ -246,6 +247,7 @@ page.onsubmit = (e) => {
   })
 }
 page.oninput = (e) => {
+  if (e.target.closest('.ssForm')) return WallStreet.preview()
   const h = here()
   if (h.id === 'edit' && ['icon', 'color', 'name', 'unit', 'custom'].includes(e.target.name))
     HabitIcons.preview(e.target.form)
@@ -328,6 +330,7 @@ function rephone() {
 async function boot() {
   try {
     await Store.open()
+    await Securities.sync()
     await MarketBook.sync()
   } catch (e) {
     fail(e)
@@ -355,6 +358,7 @@ async function boot() {
     },
   })
   let d = today(),
+    marketKey = Tape.session(Tape.now()).key,
     last = clock()
   async function tick() {
     if (document.hidden) return
@@ -362,6 +366,24 @@ async function boot() {
       last = clock()
       Phone.paint()
       header()
+      const ny = Tape.now(),
+        key = Tape.session(ny).key
+      const nyClock = $('#ssClock')
+      if (nyClock) nyClock.textContent = 'NY ' + Tape.clock(ny)
+      if (key !== marketKey || today() !== d) {
+        try {
+          const changed = await Securities.sync()
+          marketKey = key
+          if (
+            (WallStreet.isPage(here()) && !page.querySelector('.ssForm')) ||
+            (changed && ['bank', 'estate', 'sms', 'settings'].includes(here().id))
+          )
+            refresh()
+        } catch (e) {
+          fail(e)
+          return
+        }
+      }
       if (today() !== d) {
         try {
           await MarketBook.sync()

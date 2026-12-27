@@ -2,6 +2,7 @@
 const Market = (() => {
   const B = MarketBook,
     D = MarketData
+  const favorites = () => (db.favorites || []).filter((id) => !D.byId.get(id)?.retired)
   const fav = (id) => (db.favorites || []).includes(id)
   const stamp = (d) =>
     date(d).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' })
@@ -307,7 +308,7 @@ const Market = (() => {
       <div class="depart">${act('Купить', 'catalog:buy', '')}${act('Арендовать', 'catalog:rent', '')}${act('Услуги', 'catalog:service', '')}</div>
       ${a.length > 1 ? link('Договоров к продлению · ' + a.length + '<em>›</em>', 'go:contracts', 'alarm') : a.map((c) => link(esc(D.byId.get(c.ref).name) + ' · ' + alertText(c), 'offer:' + c.ref, 'alarm')).join('')}
       ${section('Личный кабинет')}
-      ${row('Моё имущество', b.owned.size, 'estate') + row('Мои договоры', b.active.size, 'contracts') + row('Паспорт путешествий', 'Стран · ' + Passport.count(b), 'passport') + row('Избранное', db.favorites?.length, 'stars') + row('Сообщения', ops.length, 'mMail')}
+      ${row('Моё имущество', b.owned.size, 'estate') + row('Мои договоры', b.active.size, 'contracts') + row('Паспорт путешествий', 'Стран · ' + Passport.count(b), 'passport') + row('Избранное', favorites().length, 'stars') + row('Сообщения', ops.length, 'mMail')}
       <div class="finePrint">${D.items.length} предложений · Цены в виртуальных долларах США. Реальных платежей нет.</div>`,
       'Купить',
       'catalog:buy',
@@ -321,7 +322,7 @@ const Market = (() => {
         const xs = D.items.filter((x) => x.group === i && x.service === service && (rent ? x.rent : x.price))
         if (!xs.length) return ''
         return link(
-          `${photo([6, 29, 42, 62, 84, 94, 256, 264, 265, 273, 282][i])}<span><b>${s}</b><small>${i === 0 && !rent ? 'Новые и с пробегом' : xs.length} · от ${price(
+          `${photo([6, 29, 42, 62, 721, 94, 256, 264, 265, 273, 282][i])}<span><b>${s}</b><small>${i === 0 && !rent ? 'Новые и с пробегом' : xs.length} · от ${price(
             xs.reduce((a, b) => (a[rent ? 'rent' : 'price'] < b[rent ? 'rent' : 'price'] ? a : b)),
             rent,
           )}</small></span><em>›</em>`,
@@ -547,6 +548,7 @@ const Market = (() => {
       ${x.group === 0 ? split('Номер · NY', number(o)) : split('Свидетельство', number(o))}
       <small>Обратный выкуп за ${x.group === 1 ? 90 : 80}% стоимости.</small>
       ${button('Продать · ' + money(B.sale(x)), 'deal:resale')}`
+    else if (x.retired) deal = emptyMsg('Товар снят с продажи.')
     else if (c) deal = contract(c)
     else if (x.service) deal = serviceDeal(x)
     else deal = rent ? rental(x, h) : button('Купить · ' + price(x, false), 'deal:acquire')
@@ -567,11 +569,12 @@ const Market = (() => {
       ? premiumTabs(h, 'Все · ' + xs.length, 'Коллекция · ' + collected.length)
       : section('В собственности · ' + xs.length)
     const value = xs.reduce((v, x) => v + x.price, 0)
+    const funds = Securities.assets()
     const deposit = [...b.active.values()].reduce((a, c) => a + c.deposit, 0)
     screen(
       'Имущество',
-      `<div class="capital"><small>ОБЩИЙ КАПИТАЛ</small><strong>${money(totals().balance + value + deposit)}</strong>
-      ${split('На счёте', money(totals().balance))}${split('Покупки', money(value))}${deposit ? split('Залоги', money(deposit)) : ''}</div>
+      `<div class="capital"><small>ОБЩИЙ КАПИТАЛ</small><strong>${money(totals().balance + value + deposit + funds.total)}</strong>
+      ${split('На счёте', money(totals().balance))}${split('Покупки', money(value))}${funds.shares ? split('Акции', money(funds.shares)) : ''}${funds.savings ? split('Вклады', money(funds.savings)) : ''}${funds.held ? split('Резерв заявок', money(funds.held)) : ''}${deposit ? split('Залоги', money(deposit)) : ''}</div>
       ${heading}${results(h, h.premium ? collected : xs, (x) => row(x, false, 'Куплено ' + stamp(b.owned.get(x.id).date), 'offer:', 'Продать · ' + money(B.sale(x))))}`,
     )
   }
@@ -663,7 +666,7 @@ const Market = (() => {
         'Избранное',
         results(
           h,
-          (db.favorites || []).map((k) => D.byId.get(k)),
+          favorites().map((k) => D.byId.get(k)),
           (x) => row(x, !x.price),
         ),
       ),

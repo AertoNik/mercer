@@ -6,7 +6,7 @@ function transactions(items) {
       .reverse()
       .map(
         (l) =>
-          `<div class="row"><div class="content">${esc(l.title)}<small>${esc({ task: 'Задача', habit: 'Привычка', promotion: 'Повышение', purchase: 'Покупка', reward: 'Награда', undo: 'Отмена', ...MarketBook.labels }[l.type])} · ${l.date}${l.rate10 > 10 ? ' · ' + money(l.base) + ' ' + rateLabel(l.rate10) : ''}</small></div><b class="${l.amount > 0 ? 'gain' : 'danger'}">${l.amount > 0 ? '+' : ''}${money(l.amount)}</b></div>`,
+          `<div class="row"><div class="content">${esc(l.title)}<small>${esc({ task: 'Задача', habit: 'Привычка', promotion: 'Повышение', purchase: 'Покупка', reward: 'Награда', undo: 'Отмена', ...MarketBook.labels, ...Securities.labels }[l.type])} · ${l.date}${l.rate10 > 10 ? ' · ' + money(l.base) + ' ' + rateLabel(l.rate10) : ''}</small></div><b class="${l.amount > 0 ? 'gain' : 'danger'}">${l.amount > 0 ? '+' : ''}${money(l.amount)}</b></div>`,
       )
       .join('') || emptyMsg('Здесь появятся операции.')
   )
@@ -16,7 +16,7 @@ function bank() {
     t = today()
   layout(
     'MERCER Private Bank',
-    `<div class="pad">${Catalog.card()}<div class="flex">${act('Все карты', 'go:cards')}${act('Перевернуть', 'flipCard')}</div><h3>${split('Баланс', money(v.balance))}</h3>${v.balance < 0 ? '<p class="danger">После отмены баланс отрицательный. Покупки временно недоступны.</p>' : ''}${Market.bankButton()}${split('Сегодня', money(income(t, t)))}${split('В этом месяце', money(income(t.slice(0, 7) + '-01', t)))}${split('За всё время', money(v.salary + v.bonus))}<details><summary>Состав баланса</summary>${split('Зарплата', money(v.salary))}${split('Премии', money(v.bonus))}${split('Бутик и награды', money(v.spent))}${split('Операции Market', money(v.marketNet))}</details><small>Все суммы виртуальные.</small></div>${title('История операций')}${transactions(db.ledger.filter((l) => !['reminder', 'takeoff', 'landed'].includes(l.type)))}`,
+    `<div class="pad">${Catalog.card()}<div class="flex">${act('Все карты', 'go:cards')}${act('Перевернуть', 'flipCard')}</div><h3>${split('Баланс', money(v.balance))}</h3>${v.balance < 0 ? '<p class="danger">После отмены баланс отрицательный. Покупки временно недоступны.</p>' : ''}${Market.bankButton()}${act('MERCER Securities  ›','go:broker','btn primary')}${split('Сегодня', money(income(t, t)))}${split('В этом месяце', money(income(t.slice(0, 7) + '-01', t)))}${split('За всё время', money(v.salary + v.bonus))}<details><summary>Состав баланса</summary>${split('Зарплата', money(v.salary))}${split('Премии', money(v.bonus))}${split('Бутик и награды', money(v.spent))}${split('Операции Market', money(v.marketNet))}${split('Операции Securities', money(v.investmentNet))}</details><small>Все суммы виртуальные.</small></div>${title('История операций')}${transactions(db.ledger.filter((l) => !['reminder', 'takeoff', 'landed'].includes(l.type)))}`,
     'Магазин',
     'go:market',
   )
@@ -242,6 +242,7 @@ function saveCategories(form, f) {
 }
 
 function financeView(h) {
+  if (WallStreet.view(h)) return true
   if (Market.view(h)) return true
   switch (h.id) {
     case 'bank':
@@ -268,6 +269,7 @@ function financeView(h) {
   return true
 }
 async function financeAction(a, b) {
+  if (await WallStreet.handle(a, b)) return true
   if (await Market.handle(a, b)) return true
   switch (a) {
     case 'addCategory': {
@@ -329,6 +331,7 @@ async function financeAction(a, b) {
   return true
 }
 async function financeSubmit(form, f) {
+  if (await WallStreet.submit(form)) return true
   switch (here().id) {
     case 'metrics':
       await Store.save(() =>

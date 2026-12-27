@@ -134,6 +134,7 @@ function validate(data) {
   for (let x of data.metrics) check(str(x.name) && num(x.value))
   for (let x of data.rewards) check(str(x.name) && cash(x.price))
   const market = MarketBook.blank()
+  const securities = Securities.blank(data)
   if (data.favorites !== undefined)
     check(
       arr(data.favorites) &&
@@ -149,7 +150,13 @@ function validate(data) {
     balance = 0
   for (let l of data.ledger) {
     check(str(l.title) && str(l.time) && num(Date.parse(l.time)) && int(l.amount) && str(l.ref))
-    if (MarketBook.accepts(l.type)) {
+    if (Securities.accepts(l.type)) {
+      try {
+        Securities.apply(securities, l, balance, true)
+      } catch {
+        check(false)
+      }
+    } else if (MarketBook.accepts(l.type)) {
       try {
         MarketBook.apply(market, l, balance, true)
       } catch {
@@ -334,11 +341,12 @@ function fileExport(str) {
 function previewSave(data) {
   const v = totals(data),
     book = MarketBook.read(data)
+  const portfolio = Securities.preview(data)
   const expiring = [...book.active.values()].filter((c) => today() >= c.until)
   const refunds = expiring.reduce((sum, c) => sum + c.deposit, 0)
   go('restore', {
     data,
-    summary: `<div class="pad"><h3>Проверка копии</h3>${split('Задачи', data.items.filter((x) => x.kind === 'task' && !x.removed).length)}${split('Привычки', data.items.filter((x) => x.kind === 'habit' && !x.removed).length)}${split('Заметки и дневник', data.notes.length + data.diary.length)}${split('Баланс', money(v.balance + refunds))}${split('Должность', ranks[v.level][1])}${book.owned.size ? split('Имущество', book.owned.size) : ''}${book.active.size ? split('Действующие договоры', book.active.size - expiring.length) : ''}${expiring.length ? '<p>При восстановлении закроются истёкшие договоры (' + expiring.length + '). Возврат залогов учтён в балансе.</p>' : ''}<p>Восстановление полностью заменит текущие записи. Перед заменой сохраните их в отдельный файл.</p>${act('Скачать текущие данные', 'export')}${act('Заменить данные', 'replace', 'btn danger')}</div>`,
+    summary: `<div class="pad"><h3>Проверка копии</h3>${split('Задачи', data.items.filter((x) => x.kind === 'task' && !x.removed).length)}${split('Привычки', data.items.filter((x) => x.kind === 'habit' && !x.removed).length)}${split('Заметки и дневник', data.notes.length + data.diary.length)}${split('Баланс', money(v.balance + refunds + portfolio.change))}${portfolio.total ? split('Акции, заявки и вклады', money(portfolio.total)) : ''}${split('Должность', ranks[v.level][1])}${book.owned.size ? split('Имущество', book.owned.size) : ''}${book.active.size ? split('Действующие договоры', book.active.size - expiring.length) : ''}${expiring.length ? '<p>При восстановлении закроются истёкшие договоры (' + expiring.length + '). Возврат залогов учтён в балансе.</p>' : ''}<p>Восстановление полностью заменит текущие записи. Перед заменой сохраните их в отдельный файл.</p>${act('Скачать текущие данные', 'export')}${act('Заменить данные', 'replace', 'btn danger')}</div>`,
   })
 }
 function storageView() {
@@ -365,7 +373,7 @@ function settingsView(h) {
         .map(([id, v]) => (id === 'sms' ? Inbox.button() : act(v + '  ›', 'go:' + id)))
         .join(
           '',
-        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.3.1 · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
+        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.4 · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
       'Профиль',
       'go:profile',
     )
@@ -525,6 +533,7 @@ async function settingsAction(a) {
         await Store.save(() => {
           db = snapshot
           MarketBook.settle()
+          Securities.settle()
         })
         home()
         rephone()

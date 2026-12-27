@@ -117,6 +117,7 @@ const MarketBook = (() => {
         c.reminded = true
         break
       case 'acquire':
+        check(verify || !item.retired, 'Товар снят с продажи')
         check(!item.service, 'Услугу нельзя оформить как имущество')
         check(!asset && !c, 'Объект уже у вас')
         check(item.price > 0, 'Только для аренды')

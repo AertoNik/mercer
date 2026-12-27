@@ -342,5 +342,8 @@ const MarketData = (() => {
       monthly: group === 9,
     }
   })
-  return { regions, groups, items, byId: new Map(items.map((x) => [x.id, x])) }
+  // Preserve original IDs and prices for replay, resale and old exports only.
+  const retired = new Set([82,83,84,86,87,88,89,90,91,92,726,727,728])
+  for (const x of items) x.retired = retired.has(x.number)
+  return { regions, groups, items: items.filter(x=>!x.retired), byId: new Map(items.map((x) => [x.id, x])) }
 })()

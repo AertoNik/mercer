@@ -1,0 +1,233 @@
+.ss {
+  background: #f6f8fb;
+  color: #142a40;
+  font:
+    14px/1.35 Tahoma,
+    Arial,
+    sans-serif;
+  flex: 1;
+}
+.ssHeader,
+.ssState,
+.ssRow,
+.ssPlot div,
+.ssName div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ssHeader {
+  padding: 10px 11px 8px;
+  background: linear-gradient(#27476b, #0d203a 64%, #18324b);
+  color: #ffe8a3;
+  border-bottom: 2px solid #b79658;
+}
+.ssHeader b {
+  font:
+    bold 16px Georgia,
+    serif;
+  letter-spacing: 1px;
+  text-shadow: 0 1px 2px black;
+}
+.ssHeader span,
+.ssPlot,
+.ssLine > span:nth-child(2),
+.ssLine strong,
+.ssName div {
+  font-family: Consolas, 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+}
+.ssState {
+  padding: 4px 8px;
+  background: linear-gradient(#fff, #d4dfed);
+  font-size: 12px;
+}
+.ssState span {
+  font-style: italic;
+  color: #46576b;
+}
+.ss .strip button {
+  min-width: 0;
+  padding: 5px 2px;
+  font:
+    bold 13px Tahoma,
+    Arial,
+    sans-serif;
+  flex: auto;
+}
+.ssLine,
+.ssRow {
+  border: 0;
+  border-bottom: 1px solid #aabbd0;
+  background: #fff;
+  color: #1d3246;
+  text-align: left;
+  padding: 8px 10px;
+  width: 100%;
+  font:
+    14px Arial,
+    sans-serif;
+  min-height: 48px;
+}
+.ssLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24% 30%;
+  align-items: center;
+  text-align: right;
+}
+.ssLine span:first-child {
+  text-align: left;
+}
+.ssLine b,
+.ssRow b {
+  color: #134e90;
+  text-decoration: underline;
+  font-size: 15px;
+}
+#page .ssLine small,
+#page .ssRow small {
+  display: block;
+  color: #414f63;
+  margin-top: 3px;
+}
+.ssLine:nth-child(even),
+.ssRow:nth-child(even) {
+  background: #eaf1f8;
+}
+.ssLine:active,
+.ssRow:active {
+  background: #fbedd0;
+}
+.ss .ssHead,
+.ssBar {
+  background: linear-gradient(#446a93, #234467);
+  min-height: 0;
+  color: white;
+  font:
+    bold 13px Tahoma,
+    Arial,
+    sans-serif;
+  padding: 6px 10px;
+}
+.ss .up {
+  color: #156339;
+}
+.ss .down {
+  color: #a3261d;
+}
+.ss details,
+.ssHint,
+.ssRecord {
+  padding: 10px;
+  border: 0;
+  border-bottom: 1px solid #c3cbd3;
+  margin: 0;
+  background: #f5f7f9;
+  line-height: 1.5;
+  color: #374c61;
+  font-size: 13px;
+}
+.ss details summary {
+  cursor: pointer;
+  padding: 0;
+  color: #144479;
+}
+.ss .ssNews {
+  background: #fff8e9;
+  border-top: 1px solid #bd9b59;
+}
+.ssNews:not([open]) summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ssBody,
+.ssCard {
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-bottom: 1px solid #aabbd0;
+}
+.ssCard {
+  background: linear-gradient(135deg, #fff, #dce6f1);
+}
+.ssCard > strong,
+.ssCert > strong {
+  display: block;
+  font: bold 25px Georgia;
+  color: #153455;
+}
+.ssName {
+  padding: 10px;
+  background: white;
+  font-size: 16px;
+}
+.ssName div {
+  font-size: 21px;
+  margin-top: 5px;
+}
+.ssName strong {
+  font-size: 16px;
+}
+.ssPlot {
+  background: linear-gradient(#071520, #112d3f);
+  padding: 8px 10px;
+  color: #e1edf7;
+  font-size: 13px;
+  box-shadow: inset 0 1px 6px #0008;
+}
+.ssPlot svg {
+  width: 100%;
+  display: block;
+}
+.ssCalc {
+  display: grid;
+  gap: 6px;
+}
+.ssCert {
+  margin: 14px 10px 5px;
+  padding: 16px 12px;
+  text-align: center;
+  font:
+    15px/1.5 Georgia,
+    serif;
+  background: linear-gradient(115deg, #fffbebeb, #eee3c8ee), url(../assets/textures/grain.png);
+  box-shadow: 0 2px 4px #533d1980;
+  border: 4px double #997a42;
+  color: #45301a;
+  overflow-wrap: anywhere;
+}
+.ssCert > div:first-child {
+  font-weight: bold;
+  letter-spacing: 1.4px;
+  color: #785528;
+}
+.ssCert strong {
+  margin: 12px 0;
+}
+.ssCert hr {
+  border: none;
+  border-bottom: 1px solid #bca277;
+}
+.ss .between {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ssRecord b {
+  color: #103763;
+}
+@media (max-width: 360px) {
+  .ss .strip button {
+    font-size: 12px;
+  }
+  .ssLine {
+    font-size: 13px;
+  }
+  .ssState {
+    font-size: 11px;
+  }
+}
