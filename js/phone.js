@@ -35,6 +35,8 @@ const Phone = (() => {
     drag,
     code,
     testing = false,
+    // One power-on per page launch, independent of model reloads and saved data.
+    firstOpen = true,
     serial = 0
   const ease = (t) => t * t * (3 - 2 * t),
     clamp = (t) => Math.max(0, Math.min(t, 1))
@@ -592,8 +594,8 @@ const Phone = (() => {
         current = seg(u, 0, anim.auto ? 0.6 : 1)
         focus = anim.auto ? seg(u, 0.63, 1) : 0
         // Light up during the opening stroke, never add a pause before the menu.
-        const menuAt = anim.auto ? 0.63 : 0.99
-        if (!flat && settings.intro && anim.length > 1 && u < menuAt) {
+        const menuAt = anim.auto ? (anim.intro ? 0.63 : 0.6) : 0.99
+        if (anim.intro && !flat && anim.length > 1 && u < menuAt) {
           const start = code === 'prestige' ? 0.24 : code === 'onyx' || code === 'titanium' ? 0.35 : 0.5
           const progress = u / (anim.auto ? 0.6 : 1)
           if (progress >= start) {
@@ -613,7 +615,7 @@ const Phone = (() => {
           anim.menu = true
           if (anim.splash) display.material.color.setScalar(1)
           if (!flat && testing) replace(display, interior())
-          if (settings.intro) sound('boot')
+          if (anim.splash && anim.length > 1) sound('boot')
         }
       } else if (anim.type === 'close') {
         focus = anim.from * (1 - seg(u, 0, 0.36))
@@ -677,8 +679,12 @@ const Phone = (() => {
       }
     }
     state(type === 'open' || type === 'zoom' ? 'opening' : 'closing')
+    const opening = type === 'open' && !testing
+    const intro = opening && firstOpen && settings.intro
+    if (opening) firstOpen = false
     anim = {
       type,
+      intro,
       from: focus,
       auto,
       start: performance.now(),
