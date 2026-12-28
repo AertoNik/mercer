@@ -25,10 +25,20 @@ const Passport = (() => {
       <text x="110" y="103" text-anchor="middle" font-size="45" font-family="Georgia,serif">M</text>
       <g transform="translate(110 171) rotate(-90) scale(1.6)">${plane}</g></svg>`
   }
+  const tooling = `<svg class="ppTooling" aria-hidden="true" viewBox="0 0 240 340" preserveAspectRatio="none" fill="none" stroke="currentColor">
+    ${repeat(
+      4,
+      (
+        i,
+      ) => `<g transform="translate(${i % 2 ? 240 : 0} ${i > 1 ? 340 : 0}) scale(${i % 2 ? -1 : 1} ${i > 1 ? -1 : 1})">
+      <path stroke-width=".85" d="M0 35V14Q0 0 14 0H49M4 24V14Q4 4 14 4H28M6 6Q31 7 10 21Q9 11 21 10Q7 31 6 6Z"/>
+      <path fill="currentColor" stroke="none" d="M10 27l2 4-2 4-2-4ZM27 10l4-2 4 2-4 2Z"/></g>`,
+    )}
+    </svg>`
   const cover = () =>
     act(
       `<span class="ppBrand">MERCER</span><span class="ppClub">INTERNATIONAL</span>
-      ${crest()}<span class="ppTitle">PASSPORT</span><span class="ppYear">✦　WORLD EDITION　✦</span>`,
+      ${tooling}${crest()}<span class="ppTitle">PASSPORT</span><span class="ppYear">✦　WORLD EDITION　✦</span><span class="ppIssue">2005</span>`,
       'leaf:next',
       'ppLeaf ppCover',
       'aria-label="Открыть паспорт"',
@@ -132,7 +142,7 @@ const Passport = (() => {
       at === 0
         ? cover()
         : `<div class="ppLeaf ppPaper">${paper()}<div class="ppHead">${m ? 'ОТМЕТКА' : at === 1 ? 'MERCER  ·  TRAVEL CLUB' : 'ПОЕЗДКИ  ·  VISAS'}<b>${String(at).padStart(2, '0')}</b></div>${content}
-      <div class="ppFoot">MERCER　✦　WORLD EDITION</div></div>`
+      <span class="ppMargin" aria-hidden="true">MC · 2005 · NYC　◆　${String(at).padStart(2, '0')}</span><div class="ppFoot">MERCER　✦　WORLD EDITION</div></div>`
     const action = m ? 'return' : at === last ? 'close' : 'next'
     const label = m ? 'К штампам' : at === 0 ? 'Открыть' : at === last ? 'Закрыть' : 'Далее'
     const key = (text, a, alt) => act(text, 'leaf:' + a, 'ppKey', `aria-label="${alt}"`)
@@ -153,13 +163,18 @@ const Passport = (() => {
             key('Закрыть', 'close', 'Закрыть паспорт') +
             (at < last ? key('›', 'next', 'Следующая страница') : key('«', 'first', 'К первой странице'))
       }</div>
-      ${plans.length ? `<details class="ppPlans"><summary>${plans[0].item.name} · ${plans[0].departure <= now ? 'до ' + fmt(plans[0].until) : 'с ' + fmt(plans[0].departure)}${plans.length > 1 ? ' (+' + (plans.length - 1) + ')' : ''}</summary>${itinerary}</details>` : ''}
+      ${plans.length ? `<details class="ppPlans" ${h.plansOpen ? 'open' : ''}><summary>${plans[0].item.name} · ${plans[0].departure <= now ? 'до ' + fmt(plans[0].until) : 'с ' + fmt(plans[0].departure)}${plans.length > 1 ? ' (+' + (plans.length - 1) + ')' : ''}</summary>${itinerary}</details>` : ''}
       </div>`,
       label,
       'leaf:' + action,
       at ? `${at} / ${last}` : 'World Edition',
     )
     const book = page.querySelector('.ppBook')
+    const plansList = page.querySelector('.ppPlans')
+    if (plansList)
+      plansList.ontoggle = () => {
+        if (plansList.isConnected) h.plansOpen = plansList.open
+      }
     let press
     book.onpointerdown = (e) => {
       if (e.isPrimary) press = [e.clientX, e.clientY]
@@ -176,40 +191,78 @@ const Passport = (() => {
         turn(m ? 'return' : dx < 0 ? 'next' : 'prev')
     }
   }
+  // Each rendered book owns at most one animation. Rapid inputs change the
+  // destination without detaching a moving sheet or building a backlog of timers.
+  const turns = new WeakMap()
   function turn(dir) {
     const h = here()
     if (h.id !== 'passport') return
-    const old = h.at,
-      prev = page.querySelector('.ppLeaf')
-    if (dir.startsWith('mark')) h.mark = Number(dir.slice(4))
-    else if (h.mark !== undefined) delete h.mark
-    else {
-      const next =
-        dir === 'last' ? h.last : dir === 'first' ? 1 : dir === 'close' ? 0 : old + (dir === 'prev' ? -1 : 1)
-      if (next < 0 || next > h.last) return
-      h.at = next
-      Sound.play('paper')
-    }
-    h.scroll = 0
-    render()
-    if (old === h.at || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const book = page.querySelector('.ppBook')
-    // Reuse the outgoing node so neither the ledger nor hidden pages need a second render.
-    prev.inert = true
-    prev.setAttribute('aria-hidden', 'true')
-    prev.style.pointerEvents = 'none'
-    book.append(prev)
-    const sheet = old < h.at ? prev : book.firstElementChild
-    sheet.style.zIndex = '2'
-    const animation = sheet.animate?.(
-      [
-        { transform: 'rotateY(0deg)', filter: 'brightness(1)' },
-        { transform: 'rotateY(-98deg)', filter: 'brightness(.65)' },
-      ],
-      { duration: 390, direction: old < h.at ? 'normal' : 'reverse', easing: 'cubic-bezier(.35,.05,.22,1)' },
-    )
-    if (animation) animation.onfinish = () => prev.remove()
-    else prev.remove()
+    const active = turns.get(book)
+    if (dir.startsWith('mark') || h.mark !== undefined) {
+      if (active) return
+      if (dir.startsWith('mark')) h.mark = Number(dir.slice(4))
+      else delete h.mark
+      refresh()
+      return
+    }
+    const at = active?.target ?? h.at
+    const target =
+      dir === 'last' ? h.last : dir === 'first' ? 1 : dir === 'close' ? 0 : at + (dir === 'prev' ? -1 : 1)
+    if (target < 0 || target > h.last || target === at) return
+    if (active) {
+      active.target = target
+      // An immediate back or close during opening retraces the same motion.
+      const rate = target === active.from ? -1.6 : 1.8
+      active.animation.playbackRate = rate
+      return
+    }
+    flip(h, target)
+  }
+  function flip(h, to) {
+    const from = h.at
+    const previous = page.querySelector('.ppLeaf')
+    h.at = to
+    Sound.play('paper')
+    refresh()
+    if (db.settings.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches || !previous.animate)
+      return
+
+    const book = page.querySelector('.ppBook')
+    const current = book.firstElementChild
+    const forward = from < to
+    const sheet = forward ? previous : current
+    previous.inert = true
+    previous.setAttribute('aria-hidden', 'true')
+    book.append(previous)
+    sheet.classList.add('ppTurning')
+    const frames = [
+      { transform: 'rotateY(0deg)' },
+      { transform: 'rotateY(-42deg)', offset: 0.55 },
+      { transform: 'rotateY(-90deg)' },
+    ]
+    // Hold both endpoints until cleanup, including the first frame of a close.
+    const animation = sheet.animate(frames, {
+      duration: from && to ? 310 : 375,
+      direction: forward ? 'normal' : 'reverse',
+      easing: 'cubic-bezier(.33,.12,.32,1)',
+      fill: 'both',
+    })
+    const state = { from, target: to, animation }
+    turns.set(book, state)
+    function settle() {
+      animation.onfinish = animation.oncancel = null
+      turns.delete(book)
+      previous.remove()
+      sheet.classList.remove('ppTurning')
+      animation.cancel()
+      if (here() !== h || !book.isConnected) return
+      if (state.target === from) {
+        h.at = from
+        refresh()
+      } else if (state.target !== to) flip(h, state.target)
+    }
+    animation.onfinish = animation.oncancel = settle
   }
   return { count, view, turn }
 })()

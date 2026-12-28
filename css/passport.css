@@ -20,7 +20,11 @@
 .ppBook {
   width: min(94%, 360px, max(227px, calc(73svh - 211px)));
   aspect-ratio: 3/4;
-  perspective: 1200px;
+  /* Keep the moving outside edge inside the gap above the soft keys. */
+  perspective: 7800px;
+  perspective-origin: left center;
+  isolation: isolate;
+  background: #cfb589;
   container-type: inline-size;
   position: relative;
   touch-action: pan-y pinch-zoom;
@@ -43,11 +47,22 @@
   display: flex;
   align-items: center;
   flex-direction: column;
+  -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
+  isolation: isolate;
+  flex: none;
   transform-origin: left center;
   border-radius: inherit;
   overflow: hidden;
   text-align: center;
+}
+.ppLeaf.ppTurning {
+  z-index: 2;
+  pointer-events: none;
+  will-change: transform;
+  box-shadow:
+    inset -1px 0 2px #54341452,
+    6px 1px 9px #270d0266;
 }
 .ppCover {
   background:
@@ -107,7 +122,16 @@
   letter-spacing: 0.37em;
   padding-left: 0.37em;
 }
-.ppCover svg {
+.ppCover .ppTooling {
+  position: absolute;
+  inset: 5.5% 7% 5.5% 11%;
+  margin: 0;
+  width: 82%;
+  height: 89%;
+  color: #d8b673;
+  pointer-events: none;
+}
+.ppCover svg:not(.ppTooling) {
   width: 58%;
   margin-top: 8%;
   margin-bottom: 6%;
@@ -125,6 +149,25 @@
   letter-spacing: 0.13em;
   margin-top: 5%;
 }
+.ppIssue {
+  font:
+    3cqw Georgia,
+    serif;
+  letter-spacing: 0.24em;
+  padding-left: 0.24em;
+  color: #dfbf80;
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  margin-top: 2.5%;
+}
+.ppIssue::before,
+.ppIssue::after {
+  content: '';
+  width: 9cqw;
+  height: 1px;
+  background: currentColor;
+}
 .ppPaper {
   background:
     linear-gradient(90deg, #74563866, #3d220b44 1.4%, transparent 6%, #fff2 27%, transparent 94%, #98785433),
@@ -136,6 +179,29 @@
     4cqw/1.18 Tahoma,
     Arial,
     sans-serif;
+}
+.ppPaper::after {
+  content: '';
+  position: absolute;
+  inset: 2% 2.6% 2% 3.4%;
+  border: 1px solid #84623533;
+  border-left: 1px dashed #75513477;
+  border-radius: 0 5% 5% 0;
+  box-shadow: 1px 1px 0 #fff8;
+  pointer-events: none;
+}
+.ppMargin {
+  position: absolute;
+  left: 4.4%;
+  top: 50%;
+  transform: translateY(-50%) rotate(180deg);
+  writing-mode: vertical-rl;
+  color: #965c3a91;
+  letter-spacing: 0.18em;
+  font:
+    bold 2.15cqw 'Courier New',
+    monospace;
+  pointer-events: none;
 }
 .ppWater {
   position: absolute;
