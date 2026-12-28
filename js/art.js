@@ -4,7 +4,9 @@ const Art = (() => {
     const c = document.createElement('canvas')
     c.width = w
     c.height = h
-    paint(c.getContext('2d'), w, h)
+    // LCD textures are uploaded to WebGL once. Avoid a GPU readback on first use.
+    const lcd = w === 480 && h === 716
+    paint(c.getContext('2d', { willReadFrequently: lcd }), w, h)
     return c
   }
   function texture(c) {

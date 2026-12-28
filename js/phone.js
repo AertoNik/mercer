@@ -28,6 +28,9 @@ const Phone = (() => {
     current = 0,
     focus = 0,
     frame = 0,
+    viewportWidth,
+    viewportHeight,
+    shadowPose,
     anim,
     drag,
     code,
@@ -262,6 +265,8 @@ const Phone = (() => {
       p.position.y = -6.998
     }
     const screen = find('Screen')
+    // Write the opaque LCD depth first, before shading the shell behind it.
+    screen.renderOrder = -1
     display = label(screen, null, 4.31, 6.46, -0.032, true)
     label(
       find('InteriorMark'),
@@ -376,8 +381,12 @@ const Phone = (() => {
   }
   function resize() {
     if (!renderer || flat) return
+    finishWarmup()
     if (panel) releasePanel()
-    cam.aspect = innerWidth / innerHeight
+    viewportWidth = innerWidth
+    viewportHeight = innerHeight
+    shadowPose = null
+    cam.aspect = viewportWidth / viewportHeight
     cam.updateProjectionMatrix()
     const cap =
       { high: 2.5, medium: 1.6, low: 1, min: 0.8 }[settings.quality] ||
@@ -389,6 +398,7 @@ const Phone = (() => {
     queue()
   }
   function fallbackMode(err) {
+    finishWarmup()
     stopKeys()
     console.warn('MERCER 2D', err)
     if (testing) {
@@ -454,38 +464,62 @@ const Phone = (() => {
   // Keep the live OS on the projected LCD. As the camera approaches, release
   // the display edges to the available viewport, including the safe insets.
   const topLeft = new THREE.Vector3(), bottomRight = new THREE.Vector3()
-  let panel
+  let panel, warmed = false, warming = false
+  // Paint the menu once behind the opaque closed chassis without blocking input.
+  function finishWarmup() {
+    if (!warming) return
+    warming = false
+    work.hidden = true
+    work.inert = false
+    work.classList.remove('warming')
+    work.style.removeProperty('transform')
+  }
+  function warmMenu() {
+    if (warmed || flat || !ready || testing || view !== 'closed' || here().id !== 'home') return
+    warmed = warming = true
+    work.inert = true
+    work.classList.add('warming')
+    const scale = 0.28 * Math.min(1, viewportHeight / 640, viewportWidth / 390)
+    work.style.transform = 'translate(-50%,-50%) scale(' + scale + ')'
+    api.show()
+    work.hidden = false
+    // Let the compositor finish rasterizing filtered icons before releasing the layers.
+    requestAnimationFrame(() => requestAnimationFrame(finishWarmup))
+  }
   function releasePanel() {
+    finishWarmup()
     panel = null
     work.inert = false
     work.classList.remove('tracking')
     work.style.removeProperty('transform')
-    work.style.removeProperty('--aspect')
+    for (const icon of api.icons) icon.style.removeProperty('scale')
     stage.style.removeProperty('opacity')
   }
-  function trackPanel() {
+  function trackPanel(k) {
     if (!panel) {
+      // Returning from the full-size home screen needs no rebuild of its nine SVGs.
+      const reuse = !work.hidden && here().id === 'home' && work.querySelector('#page.menu .grid')
       work.hidden = false
       work.inert = true
       work.classList.add('tracking')
-      api.show()
+      if (!reuse) api.show()
       panel = work.getBoundingClientRect()
     }
     const { width, height } = display.geometry.parameters
     topLeft.set(-width / 2, height / 2, 0).applyMatrix4(display.matrixWorld).project(cam)
     bottomRight.set(width / 2, -height / 2, 0).applyMatrix4(display.matrixWorld).project(cam)
-    const w = (bottomRight.x - topLeft.x) * innerWidth / 2
-    const h = (topLeft.y - bottomRight.y) * innerHeight / 2
-    const x = (2 + topLeft.x + bottomRight.x) * innerWidth / 4
-    const y = (2 - topLeft.y - bottomRight.y) * innerHeight / 4
-    const k = 1 - ease(focus)
+    const w = (bottomRight.x - topLeft.x) * viewportWidth / 2
+    const h = (topLeft.y - bottomRight.y) * viewportHeight / 2
+    const x = (2 + topLeft.x + bottomRight.x) * viewportWidth / 4
+    const y = (2 - topLeft.y - bottomRight.y) * viewportHeight / 4
     const dx = (x - panel.left - panel.width / 2) * k
     const dy = (y - panel.top - panel.height / 2) * k
     const sx = 1 + (w / panel.width - 1) * k
     const sy = 1 + (h / panel.height - 1) * k
     work.style.transform = 'translate(-50%,-50%) translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + sx + ',' + sy + ')'
-    work.style.setProperty('--aspect', sx / sy)
-    stage.style.opacity = 1 - ease(clamp((focus - 0.45) / 0.55))
+    // Only the images need aspect correction. Avoid invalidating the whole OS subtree.
+    const scale = '1 ' + sx / sy
+    for (const icon of api.icons) icon.style.scale = scale
   }
   function pose(t) {
     const slider = code === 'onyx' || code === 'titanium',
@@ -493,7 +527,7 @@ const Phone = (() => {
       bar = code === 'prestige',
       fold = !slider && !bar && !swivel
     let a = current,
-      b = focus
+      b = 1 - Math.sqrt(1 - focus)
     if (fold) pivot.rotation.x = -(Math.PI - 0.265) * a
     const parked = code === 'titanium' ? -9.14 : -9.653
     const travel = slideStop - parked
@@ -506,11 +540,11 @@ const Phone = (() => {
     if (swivel) {
       pivot.rotation.z = swing
     }
-    const zoom = Math.min((innerWidth * 0.948) / 4.38, (innerHeight - 28) / 6.55, 466 / 4.38)
+    const zoom = Math.min((viewportWidth * 0.948) / 4.38, (viewportHeight - 28) / 6.55, 466 / 4.38)
     const tall = bar ? 19.4 : 10.65 + (slider ? travel : 9.1) * a
     const lift = fold ? Math.sin(a * Math.PI) : 0
     const narrow = bar ? 7.21 : 6.22 + 0.8 * a + Math.sin(swing) * 7.8 + 1.85 * lift
-    const scale = Math.min(((innerHeight - (testing ? 85 : 0)) * 0.936) / tall, innerWidth / narrow)
+    const scale = Math.min(((viewportHeight - (testing ? 85 : 0)) * 0.936) / tall, viewportWidth / narrow)
     const unit = (1 - b) * scale + b * zoom
     let center = bar ? 0 : swivel ? 2.29 * (Math.cos(swing) - 1) : -4.51 * (1 - a)
     if (slider) center = (code === 'onyx' ? -4.8 : -4.568) + travel * a / 2
@@ -527,20 +561,27 @@ const Phone = (() => {
       'YXZ',
     )
     rig.position.y = testing ? 34 / unit : 0
-    cam.position.z = innerHeight / (2 * Math.tan((cam.fov * Math.PI) / 360) * unit) + 0.85 + 0.68 * a
+    cam.position.z = viewportHeight / (2 * Math.tan((cam.fov * Math.PI) / 360) * unit) + 0.85 + 0.68 * a
     cam.position.x = cam.position.y = 0
-    shadow.style.cssText =
-      'width:' +
-      scale * 5.19 +
-      'px;height:' +
-      scale * (tall - 0.55 - 4.5 * lift ** 2) +
-      'px;transform:translate(-45%,calc(-47% + ' +
-      (scale * lift ** 2 * 2.12 - (testing ? 34 : 0)) +
-      'px)) rotate(' +
-      4.3 * (1 - a) +
-      'deg);opacity:' +
-      (1 - b) * (0.94 - 0.4 * a) * (1 - 0.92 * Math.sin(swing))
-    renderer.render(scene, cam)
+    // The shadow silhouette stays fixed while the camera moves.
+    if (a !== shadowPose) {
+      shadowPose = a
+      shadow.style.width = scale * 5.19 + 'px'
+      shadow.style.height = scale * (tall - 0.55 - 4.5 * lift ** 2) + 'px'
+      const offset = scale * lift ** 2 * 2.12 - (testing ? 34 : 0)
+      shadow.style.transform = 'translate(-45%,calc(-47% + ' + offset + 'px)) rotate(' + 4.3 * (1 - a) + 'deg)'
+    }
+    shadow.style.opacity = (1 - b) * (0.94 - 0.4 * a) * (1 - 0.92 * Math.sin(swing))
+    // Share the distance between the physical camera and the LCD overlay.
+    // Their two remaining factors multiply to 1 - focus, giving a single easing curve.
+    const opacity = 1 - ease(clamp((b - 0.45) / 0.35))
+    stage.style.opacity = opacity
+    if (!opacity) {
+      // Still project the LCD, but don't submit an invisible chassis to WebGL.
+      cam.updateMatrixWorld()
+      display.updateWorldMatrix(true, false)
+    } else renderer.render(scene, cam)
+    return 1 - b
   }
   function draw(t) {
     if (!ready || view === 'focus') return
@@ -610,14 +651,17 @@ const Phone = (() => {
       const standby = frontFacing() && (code !== 'revolve' || current < 0.08)
       display.visible = !live && (standby || !!anim?.splash || (testing && current > 0.94))
       lightKeys(t)
-      pose(t)
-      if (live) trackPanel()
+      const remaining = pose(t)
+      if (live) trackPanel(remaining)
+      else if (!warmed && view === 'closed' && !testing) requestAnimationFrame(warmMenu)
     }
   }
   function transition(type, skip = false) {
     if (!ready || anim) return
+    finishWarmup()
     stopKeys()
     if (view !== 'open') keyLevel = 1
+    if (view === 'focus' && !flat) stage.style.opacity = 0
     stage.hidden = false
     if (view !== 'focus' && !panel) work.hidden = true
     if (flat) work.hidden = true
