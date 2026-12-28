@@ -309,7 +309,7 @@ const Market = (() => {
       ${a.length > 1 ? link('Договоров к продлению · ' + a.length + '<em>›</em>', 'go:contracts', 'alarm') : a.map((c) => link(esc(D.byId.get(c.ref).name) + ' · ' + alertText(c), 'offer:' + c.ref, 'alarm')).join('')}
       ${section('Личный кабинет')}
       ${row('Моё имущество', b.owned.size, 'estate') + row('Мои договоры', b.active.size, 'contracts') + row('Паспорт путешествий', 'Стран · ' + Passport.count(b), 'passport') + row('Избранное', favorites().length, 'stars') + row('Сообщения', ops.length, 'mMail')}
-      <div class="finePrint">${D.items.length} предложений · Цены в виртуальных долларах США. Реальных платежей нет.</div>`,
+      <div class="finePrint">The Good Life Edition · ${D.items.length} предложений · Цены в виртуальных долларах США. Реальных платежей нет.</div>`,
       'Купить',
       'catalog:buy',
     )
@@ -378,8 +378,13 @@ const Market = (() => {
     if (travel && h.region && h.region !== 'all') xs = xs.filter((x) => x.trip.region === h.region)
     const carTab = h.group === 0 && !r
     if (carTab) xs = xs.filter((x) => Boolean(x.year) === Boolean(h.used))
-    xs.sort((a, b) => (a[field] - b[field]) * (h.sort === 'high' ? -1 : 1))
-    const toolbar = `<div class="wpSort">${select('Цена', 'mSort', { low: 'Сначала дешевле', high: 'Сначала дороже' }, h.sort || 'low')}</div>`
+    const order = { low: 'Сначала дешевле', high: 'Сначала дороже' }
+    if (xs.some((x) => x.goodLife)) order.latest = 'Сначала новинки'
+    xs.sort((a, b) =>
+      (h.sort === 'latest' && Number(b.goodLife) - Number(a.goodLife)) ||
+      (a[field] - b[field]) * (h.sort === 'high' ? -1 : 1),
+    )
+    const toolbar = `<div class="wpSort">${select('Порядок', 'mSort', order, h.sort || 'low')}</div>`
     screen(
       D.groups[h.group],
       (curated.length
@@ -425,7 +430,14 @@ const Market = (() => {
     const source = MarketPhotos.prices[x.number]
     const historical = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noreferrer">${label}</a>`
     let reason = 'Оценочная стоимость в долларах середины 2000-х.'
-    if (x.group === 1 && x.number !== 40) {
+    if (x.goodLife && x.group === 1 && source) {
+      reason = historical(source, 'Сделка 2005 года · реестр Нью-Йорка')
+    } else if (x.goodLife && x.group !== 1) {
+      reason = x.estimate
+        ? 'Оценка в ценах 2005 года. ' + (source ? historical(source, 'Ориентир по серии или рынку') : '')
+        : historical(source, x.year ? 'Объявление 2005 года' : 'Цена по архиву или каталогу')
+      if (x.year) reason += ' Пробег и состояние условные.'
+    } else if (x.group === 1 && x.number !== 40) {
       reason =
         'Объект и цена смоделированы по уровню цен Нью-Йорка в 2005 году. ' +
         historical(
@@ -485,7 +497,7 @@ const Market = (() => {
           ? 'Снимки разных лет иллюстрируют услугу или место.'
           : 'Фото модели или серии. Год съёмки и комплектация могут отличаться.'
     return `<details class="wpSource"><summary>О цене и фото</summary>
-      ${reason} ${x.rent ? 'Тарифы аренды игровые.' : ''} ${subject}
+      ${reason} ${x.rent ? 'Тарифы аренды смоделированы.' : ''} ${subject}
       ${illustrations(x).map(credit).join('')}<small>Wikimedia Commons · уменьшено, WebP</small></details>`
   }
   function rental(x, h) {

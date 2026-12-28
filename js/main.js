@@ -364,7 +364,7 @@ async function boot() {
     if (document.hidden) return
     if (last !== clock() || today() !== d) {
       last = clock()
-      Phone.paint()
+      if (Phone.view !== 'focus') Phone.paint()
       header()
       const ny = Tape.now(),
         key = Tape.session(ny).key

@@ -42,7 +42,7 @@ const Phone = (() => {
     stage.dataset.view = v
   }
   function queue() {
-    if (!frame)
+    if (!frame && view !== 'focus')
       frame = requestAnimationFrame((t) => {
         frame = 0
         draw(t)
@@ -69,7 +69,7 @@ const Phone = (() => {
     scene.add(rig)
   }
   function label(o, c, w, h, depth, flip = false) {
-    const m = new THREE.MeshBasicMaterial({ map: Art.texture(c), transparent: true, depthWrite: false })
+    const m = new THREE.MeshBasicMaterial({ map: c ? Art.texture(c) : null, transparent: true, depthWrite: false })
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m)
     plane.position.z = depth
     if (flip) plane.rotation.x = Math.PI
@@ -79,9 +79,15 @@ const Phone = (() => {
   function replace(o, c) {
     if (!o) return
     let m = o.material
-    m.map?.dispose()
-    m.map = Art.texture(c)
-    m.needsUpdate = true
+    // Dynamic LCDs keep the same sampler and dimensions between clock updates.
+    if (m.map && m.map.image.width === c.width && m.map.image.height === c.height) {
+      m.map.image = c
+      m.map.needsUpdate = true
+    } else {
+      m.map?.dispose()
+      m.map = Art.texture(c)
+      m.needsUpdate = true
+    }
   }
   function interior(boot = false) {
     return Art.canvas(480, 716, (c, w, h) => {
@@ -94,7 +100,7 @@ const Phone = (() => {
       c.fillRect(0, 0, w, h)
       if (boot) {
         Art.words(c, 'MERCER', 240, 346, 66, 'white', 'Georgia', 8)
-        Art.words(c, 'OS   2.5', 240, 425, 25, '#acd5e7', 'Arial', 8)
+        Art.words(c, 'OS   2.6', 240, 425, 25, '#acd5e7', 'Arial', 8)
         return
       }
       Art.words(c, 'MERCER     ·     ' + info.time, 240, 52, 30, accent, 'Arial', 3)
@@ -139,12 +145,13 @@ const Phone = (() => {
       replace(display, frontFacing() && view === 'closed' ? frontLCD(code, settings, info, c) : interior())
     if (view !== 'focus') queue()
   }
-  let backlight = []
+  let backlight = [], brushedMetal
   function prepare() {
     backlight = []
     pivot = model.getObjectByName('HingePivot')
     body = model.getObjectByName('Body')
-    const brush = Art.grain()
+    // All seven models share this 768 × 1536 texture for the lifetime of the renderer.
+    brushedMetal ??= Art.grain()
     const hide =
       code === 'prestige'
         ? Art.texture(
@@ -175,7 +182,7 @@ const Phone = (() => {
         m.bumpScale = 0.013
       }
       if (m.name === 'Satin') {
-        m.map = brush
+        m.map = brushedMetal
         m.color.set(
           finish ||
             {
@@ -228,7 +235,7 @@ const Phone = (() => {
       p.position.y = -6.998
     }
     const screen = find('Screen')
-    display = label(screen, interior(), 4.31, 6.46, -0.032, true)
+    display = label(screen, null, 4.31, 6.46, -0.032, true)
     label(
       find('InteriorMark'),
       Art.canvas(600, 135, (c) => {
@@ -292,13 +299,14 @@ const Phone = (() => {
       if (o.material) materials.add(o.material)
     })
     for (const m of materials) {
-      m.map?.dispose()
+      if (m.map !== brushedMetal) m.map?.dispose()
       m.dispose()
     }
     model = display = cover = null
   }
   // Keep only the current chassis and the last preview in memory.
-  const recent = new Map()
+  const recent = new Map(), pendingReads = new Map()
+  let localQueue = Promise.resolve()
   async function read(id) {
     if (recent.has(id)) {
       const src = recent.get(id)
@@ -306,7 +314,13 @@ const Phone = (() => {
       recent.set(id, src)
       return src
     }
-    const src = await readBuffer(id)
+    // Local script payloads use one callback. Serialize those loads even during rapid previews.
+    if (!pendingReads.has(id)) {
+      const request = location.protocol === 'file:' ? localQueue.then(() => readBuffer(id)) : readBuffer(id)
+      if (location.protocol === 'file:') localQueue = request.then(() => {}, () => {})
+      pendingReads.set(id, request.finally(() => pendingReads.delete(id)))
+    }
+    const src = await pendingReads.get(id)
     if (new DataView(src).getUint32(0, true) !== 0x46546c67) throw Error('GLB')
     recent.set(id, src)
     if (recent.size > 2) recent.delete(recent.keys().next().value)
@@ -340,9 +354,11 @@ const Phone = (() => {
     cam.updateProjectionMatrix()
     const cap =
       { high: 2.5, medium: 1.6, low: 1, min: 0.8 }[settings.quality] ||
-      Math.min(2, Math.max(1, Math.sqrt(2400000 / (innerWidth * innerHeight))))
-    renderer.setPixelRatio(Math.min(Math.max(1, devicePixelRatio), cap))
-    renderer.setSize(innerWidth, innerHeight, false)
+      Math.min(2, Math.sqrt(2400000 / (innerWidth * innerHeight)))
+    const ratio = Math.min(Math.max(1, devicePixelRatio), cap)
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
+    if (canvas.width !== Math.floor(innerWidth * ratio) || canvas.height !== Math.floor(innerHeight * ratio))
+      renderer.setSize(innerWidth, innerHeight, false)
     queue()
   }
   function fallbackMode(err) {
@@ -379,7 +395,6 @@ const Phone = (() => {
       work.hidden = true
       stage.hidden = false
     }
-    paint()
     try {
       if (opts.quality === 'flat') throw Error('2D')
       setup()
