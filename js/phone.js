@@ -13,7 +13,8 @@ const Phone = (() => {
     pivot,
     model,
     display,
-    body,
+    navCenter,
+    slideStop = 0,
     cover,
     settings = {},
     api,
@@ -100,7 +101,7 @@ const Phone = (() => {
       c.fillRect(0, 0, w, h)
       if (boot) {
         Art.words(c, 'MERCER', 240, 346, 66, 'white', 'Georgia', 8)
-        Art.words(c, 'OS   2.6.2', 240, 425, 25, '#acd5e7', 'Arial', 8)
+        Art.words(c, 'OS   2.6.3', 240, 425, 25, '#acd5e7', 'Arial', 8)
         return
       }
       Art.words(c, 'MERCER     ·     ' + info.time, 240, 52, 30, accent, 'Arial', 3)
@@ -178,7 +179,9 @@ const Phone = (() => {
   function prepare() {
     backlight = []
     pivot = model.getObjectByName('HingePivot')
-    body = model.getObjectByName('Body')
+    navCenter = model.getObjectByName('Nav5')
+    // Each GLB carries its open stop. Older cached chassis use the original zero stop.
+    slideStop = code === 'onyx' || code === 'titanium' ? pivot.position.y : 0
     // All seven models share this 768 × 1536 texture for the lifetime of the renderer.
     brushedMetal ??= Art.grain()
     const hide =
@@ -497,20 +500,30 @@ const Phone = (() => {
     let a = current,
       b = focus
     if (fold) pivot.rotation.x = -(Math.PI - 0.265) * a
-    // With the carriage flipped, Onyx's local centre is +4.8535 and the base is centred at -4.8.
-    if (slider) pivot.position.y = (code === 'titanium' ? -9.136 : -9.6535) * (1 - a)
+    const parked = code === 'titanium' ? -9.14 : -9.653
+    const travel = slideStop - parked
+    if (slider) {
+      // Ease into the catches without oscillating past the physical end stops.
+      a += 0.46 * (ease(a) - a)
+      pivot.position.y = parked + travel * a
+    }
     const swing = swivel ? Math.PI * (1 - a) : 0
     if (swivel) {
       pivot.rotation.z = swing
     }
     const zoom = Math.min((innerWidth * 0.948) / 4.38, (innerHeight - 28) / 6.55, 466 / 4.38)
-    const tall = bar ? 19.4 : 10.65 + 9.1 * a
+    const tall = bar ? 19.4 : 10.65 + (slider ? travel : 9.1) * a
     const lift = fold ? Math.sin(a * Math.PI) : 0
     const narrow = bar ? 7.21 : 6.22 + 0.8 * a + Math.sin(swing) * 7.8 + 1.85 * lift
     const scale = Math.min(((innerHeight - (testing ? 85 : 0)) * 0.936) / tall, innerWidth / narrow)
     const unit = (1 - b) * scale + b * zoom
-    let center = bar ? 0 : swivel ? 2.29 * (Math.cos(swing) - 1) : (code === 'onyx' ? -4.8 : slider ? -4.75 : -4.51) * (1 - a)
-    model.position.set(3.54 * Math.sin(swing) + 0.38 * lift, (-center - 0.34 * lift) * (1 - b) - 4.93 * b, 0)
+    let center = bar ? 0 : swivel ? 2.29 * (Math.cos(swing) - 1) : -4.51 * (1 - a)
+    if (slider) center = (code === 'onyx' ? -4.8 : -4.568) + travel * a / 2
+    model.position.set(
+      3.54 * Math.sin(swing) + 0.38 * lift,
+      (-center - 0.34 * lift) * (1 - b) - (4.93 + slideStop) * b,
+      0,
+    )
     rig.rotation.order = 'YXZ'
     rig.rotation.set(
       (0.117 * (1 - a) - (fold ? 0.135 : 0) * a + tip) * (1 - b) - (fold ? 0.265 : 0) * b,
@@ -690,10 +703,8 @@ const Phone = (() => {
         sound('release')
         hardware(s.slice(4))
       }, 76)
-    } else if (s.startsWith('Nav') || s.startsWith('Pip')) {
-      let p = body.worldToLocal(hit.point)
-      let y = p.y + 2.454,
-        x = p.x
+    } else if (s.startsWith('Nav') || s.startsWith('Pip') || s.startsWith('Arrow')) {
+      const { x, y } = navCenter.parent.worldToLocal(hit.point).sub(navCenter.position)
       hardware(
         Math.hypot(x, y) < 0.65
           ? 'ok'

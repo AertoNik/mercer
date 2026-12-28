@@ -1,6 +1,6 @@
 'use strict'
 const prefix = 'mercer-' + self.registration.scope + '-'
-const cacheName = prefix + '2.6.2'
+const cacheName = prefix + '2.6.3'
 const core = [
   './',
   './index.html',
@@ -40,6 +40,8 @@ const core = [
     (id) => './assets/icons/unit-' + id + '.png',
   ),
   './models/executive.glb',
+  './models/onyx.glb',
+  './models/titanium.glb',
 ]
 self.addEventListener('install', (e) =>
   e.waitUntil(
