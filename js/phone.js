@@ -90,7 +90,7 @@ const Phone = (() => {
       m.needsUpdate = true
     }
   }
-  function interior(boot = false) {
+  function interior() {
     return Art.canvas(480, 716, (c, w, h) => {
       const g = c.createLinearGradient(0, 0, 0, h)
       const style = Catalog.interfaceFor(code, settings)
@@ -99,11 +99,6 @@ const Phone = (() => {
       g.addColorStop(1, deep)
       c.fillStyle = g
       c.fillRect(0, 0, w, h)
-      if (boot) {
-        Art.words(c, 'MERCER', 240, 346, 66, 'white', 'Georgia', 8)
-        Art.words(c, 'OS   2.6.3', 240, 425, 25, '#acd5e7', 'Arial', 8)
-        return
-      }
       Art.words(c, 'MERCER     ·     ' + info.time, 240, 52, 30, accent, 'Arial', 3)
       const pale = style === 'compact' && Catalog.active('Обои', settings) === 'plain'
       if (pale) {
@@ -142,7 +137,7 @@ const Phone = (() => {
     document.querySelector('#standby').replaceChildren(c)
     replace(cover, c)
     if (cover) cover.material.map.flipY = false
-    if (display)
+    if (display && anim?.type !== 'open')
       replace(display, frontFacing() && view === 'closed' ? frontLCD(code, settings, info, c) : interior())
     if (view !== 'focus') queue()
   }
@@ -555,14 +550,27 @@ const Phone = (() => {
       if (anim.type === 'open') {
         current = seg(u, 0, anim.auto ? 0.6 : 1)
         focus = anim.auto ? seg(u, 0.63, 1) : 0
+        // Light up during the opening stroke, never add a pause before the menu.
+        const menuAt = anim.auto ? 0.63 : 0.99
+        if (!flat && settings.intro && anim.length > 1 && u < menuAt) {
+          const start = code === 'prestige' ? 0.24 : code === 'onyx' || code === 'titanium' ? 0.35 : 0.5
+          const progress = u / (anim.auto ? 0.6 : 1)
+          if (progress >= start) {
+            if (!anim.splash) {
+              replace(display, Art.startup(code))
+              anim.splash = true
+            }
+            display.material.color.setScalar(0.2 + 0.8 * seg(progress, start, start + 0.12))
+          }
+        }
         if (current > 0.94 && !anim.lit) {
           anim.lit = true
           sound('lock')
           sound('light')
-          if (!flat && settings.intro && anim.auto) replace(display, interior(true))
         }
-        if (u >= (anim.auto ? 0.63 : 0.99) && !anim.menu) {
+        if (u >= menuAt && !anim.menu) {
           anim.menu = true
+          if (anim.splash) display.material.color.setScalar(1)
           if (!flat && testing) replace(display, interior())
           if (settings.intro) sound('boot')
         }
@@ -599,10 +607,8 @@ const Phone = (() => {
         releasePanel()
         work.hidden = true
       }
-      // The standby LCD stays on a slider. A clamshell lights up only at the latch.
       const standby = frontFacing() && (code !== 'revolve' || current < 0.08)
-      const booting = anim?.type === 'open' && anim.auto && settings.intro && anim.lit
-      display.visible = !live && (standby || booting || (testing && current > 0.94))
+      display.visible = !live && (standby || !!anim?.splash || (testing && current > 0.94))
       lightKeys(t)
       pose(t)
       if (live) trackPanel()
@@ -647,7 +653,6 @@ const Phone = (() => {
                 ? 'release'
                 : type,
       )
-    if (type === 'open' && code === 'prestige' && settings.intro && !flat) replace(display, interior(true))
     queue()
   }
   function hardware(key) {

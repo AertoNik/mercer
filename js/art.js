@@ -145,28 +145,147 @@ const Art = (() => {
       }
     })
   }
+  // The same stamped M as the Executive cover, drawn once on the physical LCD.
+  function emblem(c) {
+    for (const sign of [-1, 1]) {
+      c.save()
+      c.scale(sign, 1)
+      c.beginPath()
+      c.moveTo(0, 4)
+      c.lineTo(62, -47)
+      c.lineTo(100, 44)
+      c.lineTo(76, 44)
+      c.lineTo(54, -10)
+      c.lineTo(0, 35)
+      c.closePath()
+      c.fill()
+      c.restore()
+    }
+  }
+  function startup(code) {
+    return canvas(480, 716, (c, w, h) => {
+      // Factory colours belong to the handset even with a different menu theme.
+      const compact = code === 'compact',
+        formal = code === 'prestige',
+        ice = code === 'platinum'
+      const [edge, centre, accent, light] = {
+        executive: ['#021125', '#16487e', '#aedcff', '#ffffff'],
+        onyx: ['#030304', '#2a040b', '#ff5147', '#ffa792'],
+        titanium: ['#021319', '#0b505e', '#76f9ed', '#f7ffff'],
+        compact: ['#a0bc94', '#d5edb5', '#385d42', '#173c32'],
+        prestige: ['#0f0906', '#422619', '#dbac61', '#fff1bf'],
+        revolve: ['#120e12', '#632710', '#ff902e', '#fff4d4'],
+        platinum: ['#051849', '#225db7', '#afdfff', '#ffffff'],
+      }[code]
+      const bg = c.createRadialGradient(240, 290, 8, 240, 320, 390)
+      bg.addColorStop(0, centre)
+      bg.addColorStop(1, edge)
+      c.fillStyle = bg
+      c.fillRect(0, 0, w, h)
+      const foil = c.createLinearGradient(0, 213, 0, 325)
+      for (const [t, color] of [
+        [0, accent],
+        [0.42, light],
+        [0.48, accent],
+        [1, light],
+      ])
+        foil.addColorStop(t, color)
+      c.save()
+      c.translate(240, 258)
+      c.strokeStyle = accent
+      c.lineWidth = 4
+      c.fillStyle = foil
+      if (compact) {
+        // A five-row matrix on a green, transflective-looking display.
+        const rows = ['0100010', '0110110', '1011101', '1001001', '1000001']
+        c.fillStyle = light
+        rows.forEach((row, j) =>
+          [...row].forEach((bit, i) => {
+            if (bit === '1') c.fillRect(i * 24 - 82, j * 24 - 58, 21, 21)
+          }),
+        )
+      } else if (formal) {
+        for (const r of [82, 92]) {
+          c.beginPath()
+          c.arc(0, 0, r, 0, 2 * Math.PI)
+          c.stroke()
+        }
+        words(c, 'M', 0, 7, 114, foil, 'Georgia')
+      } else if (ice) {
+        // Cut sapphire with a silver X at its centre.
+        const points = [
+          [0, -98],
+          [100, -28],
+          [68, 55],
+          [0, 94],
+          [-68, 55],
+          [-100, -28],
+        ]
+        points.forEach(([x, y], i) => {
+          c.beginPath()
+          c.moveTo(0, 0)
+          c.lineTo(x, y)
+          c.lineTo(...points[(i + 1) % points.length])
+          c.fillStyle = ['#e0faff', '#478aeb', '#8fdaff', '#3a7bd8', '#99d1ff', '#fff'][i]
+          c.fill()
+        })
+        words(c, 'X', 0, 4, 106, '#163e8c', 'Georgia')
+      } else {
+        if (code === 'titanium') {
+          c.beginPath()
+          for (const [x, y] of [
+            [-98, -78],
+            [98, -78],
+            [139, 0],
+            [98, 78],
+            [-98, 78],
+            [-139, 0],
+          ])
+            c.lineTo(x, y)
+          c.closePath()
+          c.stroke()
+        } else if (code === 'revolve') {
+          c.beginPath()
+          c.ellipse(0, 0, 142, 58, -0.48, 0, Math.PI * 2)
+          c.stroke()
+          c.beginPath()
+          c.arc(126, -66, 13, 0, Math.PI * 2)
+          c.fill()
+        } else if (code === 'onyx') {
+          c.transform(1.1, 0, -0.28, 1, 0, 0)
+          c.shadowBlur = 16
+          c.shadowColor = '#f02019'
+        } else {
+          // Sweeping blue ribbons, like the wallpaper of an early colour LCD.
+          c.strokeStyle = '#9fdcff32'
+          c.lineWidth = 2
+          for (let i = 0; i < 8; i++) {
+            c.beginPath()
+            c.moveTo(-260, -86 + i * 15)
+            c.bezierCurveTo(-72, 166 + i * 7, 103, -184 + i * 9, 260, -112 + i * 4)
+            c.stroke()
+          }
+        }
+        emblem(c)
+      }
+      c.restore()
+      const serif = formal || ice || code === 'executive'
+      const name = phoneNames[code].toUpperCase()
+      words(c, 'MERCER', 240, 414, 70, code === 'onyx' ? accent : light, serif ? 'Georgia' : 'Arial', 8)
+      c.fillStyle = accent
+      c.fillRect(85, 467, 310, compact ? 5 : 3)
+      words(c, name, 240, 515, compact ? 37 : 34, compact ? light : accent, 'Arial', 5)
+      c.fillStyle = '#00000010'
+      for (let y = 0; y < h; y += 4) c.fillRect(0, y, w, 1)
+    })
+  }
   function badge(c, w, h) {
     c.scale(w / 800, h / 400)
     for (let k of [2, 0]) {
       c.save()
       c.translate(400, 86 + k)
       c.fillStyle = k ? '#f8f9fb' : '#292e35'
-      for (let sign of [-1, 1]) {
-        c.save()
-        c.scale(sign, 1)
-        c.beginPath()
-        ;[
-          [0, 4],
-          [62, -47],
-          [100, 44],
-          [76, 44],
-          [54, -10],
-          [0, 35],
-        ].forEach(([x, y]) => c.lineTo(x, y))
-        c.closePath()
-        c.fill()
-        c.restore()
-      }
+      emblem(c)
       c.restore()
       words(c, 'MERCER', 400, 218 + k, 101, k ? '#ffffffb8' : '#23262b', 'Georgia', 21)
       words(c, 'EXECUTIVE   /   V1', 400, 319 + k, 34, k ? '#ffffff99' : '#303438', 'Arial', 8)
@@ -193,5 +312,5 @@ const Art = (() => {
       words(c, letters[key] || '', 150, 144, 34, color, 'Arial', 7)
     }
   }
-  return { canvas, texture, words, environment, grain, cover, badge, printKey }
+  return { canvas, texture, words, environment, grain, cover, startup, badge, printKey }
 })()
