@@ -107,7 +107,7 @@ const Catalog = (() => {
     const owner = esc(person().slice(0, 30).toUpperCase()),
       title = esc(ranks[totals().level][0].toUpperCase())
     return `<button class="payment ${id}" data-a="flipCard" aria-label="Перевернуть виртуальную карту ${name}" aria-pressed="false"><span class="rotor">
-   <span class="face obverse">${pattern(id)}<span class="cardBrand">MERCER <span>PRIVATE BANK</span></span><span class="contactChip"><i></i></span>
+   <span class="face obverse">${pattern(id)}<span class="cardBrand">MERCER <span>PRIVATE BANK</span></span><span class="contactChip" aria-hidden="true"><svg viewBox="0 0 48 36" preserveAspectRatio="none"><path d="M0 10H10L16 4H32L38 10H48 M0 26H10L16 32H32L38 26H48 M0 18H13M35 18H48 M24 0V4M24 32V36 M10 10L13 13V23L10 26 M38 10L35 13V23L38 26 M18 9H30V27H18Z"/></svg></span>
    <span class="emboss">2005  ••••  ••••  ${number}</span>
    <span class="owner">${owner}<span>${title}</span></span><span class="tier">${name}</span></span>
    <span class="face reverse" aria-hidden="true"><span class="stripe"></span><span class="signature"><i>${esc(person().slice(0, 20))}</i><b>CVV &nbsp; ${cvv}</b></span><span class="reverseText">MERCER PRIVATE BANK &nbsp; · &nbsp; MANHATTAN<br>Виртуальная карта для MERCER OS<br>Для реальных платежей не действует</span><span class="foil">M</span></span>

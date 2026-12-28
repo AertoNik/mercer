@@ -415,6 +415,8 @@ body:not([data-wallpaper='plain']) #page.menu {
   background: var(--finish);
   box-shadow:
     inset 0 1px 1px #fffc,
+    inset 1px 0 1px #fffa,
+    inset -1px 0 1px #0006,
     inset 0 -2px 1px #000b,
     0 6px 12px #07090d55;
   text-align: left;
@@ -430,7 +432,10 @@ body:not([data-wallpaper='plain']) #page.menu {
   pointer-events: none;
 }
 .face:after {
-  background: radial-gradient(ellipse at var(--glare, 22%) 0%, #ffffff3d, transparent 63%);
+  background:
+    linear-gradient(114deg, transparent 31%, #ffffff16 45%, #fff2 48%, transparent 57%)
+      var(--glare, 75%) center / 185% 100%,
+    radial-gradient(ellipse at var(--glare, 22%) 0%, #ffffff30, transparent 60%);
   mix-blend-mode: screen;
 }
 .face:before {
@@ -441,7 +446,11 @@ body:not([data-wallpaper='plain']) #page.menu {
 .silver .face:before,
 .card .face:before,
 .platinumCard .face:before {
-  background: repeating-linear-gradient(0deg, #0005 0 1px, #fff6 1px 2px);
+  background:
+    url(../assets/textures/grain.png),
+    repeating-linear-gradient(0deg, #0002 0 1px, #fff4 1px 2px);
+  background-blend-mode: soft-light;
+  opacity: 0.17;
 }
 :is(.silver, .platinumCard, .card) .face {
   text-shadow: 0 1px 1px #fff7;
@@ -466,7 +475,7 @@ body:not([data-wallpaper='plain']) #page.menu {
   stroke: currentColor;
   stroke-width: 0.65;
   fill: none;
-  opacity: 0.31;
+  opacity: 0.26;
 }
 .cardBrand,
 .owner,
@@ -491,18 +500,17 @@ body:not([data-wallpaper='plain']) #page.menu {
   width: 14%;
   aspect-ratio: 1.33;
   border-radius: 1.8cqw;
-  border: 1px solid #725b2d;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 29%, #886829 29% 32%),
-    linear-gradient(128deg, #997038, #f8de93 55%, #9d7744);
-  box-shadow: 0 1px #fff6;
+  border: 1px solid #70511e;
+  overflow: hidden;
+  background: linear-gradient(125deg, #ae7938, #ffedb9 25%, #c7994f 45%, #fff0b0 68%, #a27236 96%)
+    var(--glare, 50%) center / 156% 100%;
+  box-shadow: inset 0 1px 2px #52330899, 0 1px 1px #fff9;
 }
-.contactChip i {
-  position: absolute;
-  inset: 15% 23%;
-  background: linear-gradient(145deg, #fcdfa2, #be994e);
-  border-radius: 4px;
-  border: 1px solid #8f712b;
+.contactChip svg {
+  color: #715521;
+  opacity: 0.94;
+  stroke-width: 1;
+  filter: drop-shadow(0 0.32px 0 #fff9);
 }
 .emboss {
   top: 59%;
@@ -512,8 +520,15 @@ body:not([data-wallpaper='plain']) #page.menu {
   white-space: pre;
   letter-spacing: 0.028em;
   text-shadow:
-    0 1px 1px #0009,
-    0 -1px #fff7;
+    -0.18cqw -0.24cqw 0 #fff9,
+    0.15cqw 0.22cqw 0 #54462f,
+    0.26cqw 0.39cqw 0.32cqw #000c;
+}
+:is(.silver, .platinumCard, .card) .emboss {
+  text-shadow:
+    -0.18cqw -0.24cqw 0 #fff9,
+    0.12cqw 0.22cqw 0 #fff8,
+    0.29cqw 0.39cqw 0.35cqw #24130199;
 }
 .owner,
 .tier {
@@ -547,7 +562,10 @@ body:not([data-wallpaper='plain']) #page.menu {
   left: 0;
   right: 0;
   height: 23%;
-  background: linear-gradient(#1b1919, #070707 80%, #202020);
+  background:
+    linear-gradient(105deg, transparent 12%, #ffffff0d, transparent 72%),
+    linear-gradient(#1b1919, #070707 80%, #202020);
+  box-shadow: 0 1px #fff4, inset 0 1px #0009;
 }
 .signature {
   position: absolute;
@@ -586,7 +604,11 @@ body:not([data-wallpaper='plain']) #page.menu {
   right: 8%;
   width: 15%;
   height: 21%;
-  background: linear-gradient(135deg, #d8f7e9, #8e8faa, #feedce, #97cae2, #faf0d0);
+  background:
+    repeating-radial-gradient(ellipse at center, #fff5 0 0.25cqw, transparent 0.3cqw 0.76cqw),
+    linear-gradient(130deg, #d8f7e9, #7885ab, #feedce, #82b1cd, #faf0d0, #8996c7)
+      var(--glare, 52%) center / 170% 100%;
+  box-shadow: inset 0 0 1px #fff, 0 1px 1px #0006;
   border-radius: 12%;
   font: italic bold 8cqw/1.5 Georgia;
   color: #ffffffbc;

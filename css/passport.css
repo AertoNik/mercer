@@ -122,16 +122,7 @@
   letter-spacing: 0.37em;
   padding-left: 0.37em;
 }
-.ppCover .ppTooling {
-  position: absolute;
-  inset: 5.5% 7% 5.5% 11%;
-  margin: 0;
-  width: 82%;
-  height: 89%;
-  color: #d8b673;
-  pointer-events: none;
-}
-.ppCover svg:not(.ppTooling) {
+.ppCover svg {
   width: 58%;
   margin-top: 8%;
   margin-bottom: 6%;
@@ -148,25 +139,6 @@
     serif;
   letter-spacing: 0.13em;
   margin-top: 5%;
-}
-.ppIssue {
-  font:
-    3cqw Georgia,
-    serif;
-  letter-spacing: 0.24em;
-  padding-left: 0.24em;
-  color: #dfbf80;
-  display: flex;
-  align-items: center;
-  gap: 2cqw;
-  margin-top: 2.5%;
-}
-.ppIssue::before,
-.ppIssue::after {
-  content: '';
-  width: 9cqw;
-  height: 1px;
-  background: currentColor;
 }
 .ppPaper {
   background:

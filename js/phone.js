@@ -100,7 +100,7 @@ const Phone = (() => {
       c.fillRect(0, 0, w, h)
       if (boot) {
         Art.words(c, 'MERCER', 240, 346, 66, 'white', 'Georgia', 8)
-        Art.words(c, 'OS   2.6.1', 240, 425, 25, '#acd5e7', 'Arial', 8)
+        Art.words(c, 'OS   2.6.2', 240, 425, 25, '#acd5e7', 'Arial', 8)
         return
       }
       Art.words(c, 'MERCER     ·     ' + info.time, 240, 52, 30, accent, 'Arial', 3)
@@ -146,6 +146,35 @@ const Phone = (() => {
     if (view !== 'focus') queue()
   }
   let backlight = [], brushedMetal
+  // Only request frames while the key legends are actually changing.
+  let keyTimer, keyFade, keyLevel = 1
+  function stopKeys() {
+    clearTimeout(keyTimer)
+    keyFade = null
+  }
+  function wakeKeys() {
+    if (view !== 'open' || flat || !ready) return
+    stopKeys()
+    if (keyLevel < 1) {
+      keyFade = { start: performance.now(), from: keyLevel, to: 1, duration: 170 }
+      queue()
+    }
+    keyTimer = setTimeout(() => {
+      if (view !== 'open' || flat || !ready) return
+      keyFade = { start: performance.now(), from: keyLevel, to: 0.62, duration: 950 }
+      queue()
+    }, 4500)
+  }
+  function lightKeys(t) {
+    if (keyFade) {
+      const f = reduced() ? 1 : clamp((t - keyFade.start) / keyFade.duration)
+      keyLevel = keyFade.from + (keyFade.to - keyFade.from) * ease(f)
+      if (f < 1) queue()
+      else keyFade = null
+    }
+    const intensity = 0.42 + (keyLevel - 0.42) * ease(clamp((current - 0.48) / 0.48))
+    for (const key of backlight) key.material.opacity = intensity
+  }
   function prepare() {
     backlight = []
     pivot = model.getObjectByName('HingePivot')
@@ -279,13 +308,13 @@ const Phone = (() => {
         )
     }
     const ok = find('Nav5')
-    label(
+    backlight.push(label(
       ok,
       Art.canvas(270, 180, (c) => Art.words(c, 'OK', 135, 96, 97, glow, 'Arial', 4)),
       0.74,
       0.48,
       0.054,
-    )
+    ))
     if (frontFacing()) pivot.rotation.set(-Math.PI, 0, 0, 'ZXY')
 
     paint()
@@ -362,6 +391,7 @@ const Phone = (() => {
     queue()
   }
   function fallbackMode(err) {
+    stopKeys()
     console.warn('MERCER 2D', err)
     if (testing) {
       testing = false
@@ -382,6 +412,8 @@ const Phone = (() => {
   }
   async function load(id, opts, show = true) {
     releasePanel()
+    stopKeys()
+    keyLevel = 1
     let token = ++serial
     anim = null
     current = focus = turn = tip = tilt = 0
@@ -465,7 +497,8 @@ const Phone = (() => {
     let a = current,
       b = focus
     if (fold) pivot.rotation.x = -(Math.PI - 0.265) * a
-    if (slider) pivot.position.y = (code === 'titanium' ? -9.136 : -9.34) * (1 - a)
+    // With the carriage flipped, Onyx's local centre is +4.8535 and the base is centred at -4.8.
+    if (slider) pivot.position.y = (code === 'titanium' ? -9.136 : -9.6535) * (1 - a)
     const swing = swivel ? Math.PI * (1 - a) : 0
     if (swivel) {
       pivot.rotation.z = swing
@@ -476,7 +509,7 @@ const Phone = (() => {
     const narrow = bar ? 7.21 : 6.22 + 0.8 * a + Math.sin(swing) * 7.8 + 1.85 * lift
     const scale = Math.min(((innerHeight - (testing ? 85 : 0)) * 0.936) / tall, innerWidth / narrow)
     const unit = (1 - b) * scale + b * zoom
-    let center = bar ? 0 : swivel ? 2.29 * (Math.cos(swing) - 1) : (slider ? -4.75 : -4.51) * (1 - a)
+    let center = bar ? 0 : swivel ? 2.29 * (Math.cos(swing) - 1) : (code === 'onyx' ? -4.8 : slider ? -4.75 : -4.51) * (1 - a)
     model.position.set(3.54 * Math.sin(swing) + 0.38 * lift, (-center - 0.34 * lift) * (1 - b) - 4.93 * b, 0)
     rig.rotation.order = 'YXZ'
     rig.rotation.set(
@@ -542,6 +575,7 @@ const Phone = (() => {
           paint()
         }
         if (testing) preview.querySelector('[data-act=flip]').textContent = current ? 'Закрыть' : 'Открыть'
+        if (view === 'open') wakeKeys()
         if (view === 'open' && !testing && type === 'open' && flat) transition('zoom')
       }
       queue()
@@ -556,13 +590,15 @@ const Phone = (() => {
       const standby = frontFacing() && (code !== 'revolve' || current < 0.08)
       const booting = anim?.type === 'open' && anim.auto && settings.intro && anim.lit
       display.visible = !live && (standby || booting || (testing && current > 0.94))
-      for (let key of backlight) key.material.opacity = 0.42 + 0.58 * clamp((current - 0.61) * 3.45)
+      lightKeys(t)
       pose(t)
       if (live) trackPanel()
     }
   }
   function transition(type, skip = false) {
     if (!ready || anim) return
+    stopKeys()
+    if (view !== 'open') keyLevel = 1
     stage.hidden = false
     if (view !== 'focus' && !panel) work.hidden = true
     if (flat) work.hidden = true
@@ -602,6 +638,7 @@ const Phone = (() => {
     queue()
   }
   function hardware(key) {
+    wakeKeys()
     if (key === 'end' || key === '#') transition('close')
     else if (key === 'volumeUp' || key === 'volumeDown') api.volume(key === 'volumeUp' ? 10 : -10)
     else if (key === 'back' || key === 'wake' || key === 'Lock') transition('close')
@@ -672,6 +709,7 @@ const Phone = (() => {
     else transition('zoom')
   }
   stage.onpointerdown = (e) => {
+    wakeKeys()
     drag = { x: e.clientX, y: e.clientY, r: turn, t: tip }
     stage.setPointerCapture(e.pointerId)
     api.unlock?.()
@@ -710,6 +748,7 @@ const Phone = (() => {
   preview.onclick = (e) => {
     let a = e.target.dataset.act
     if (a === 'turn') {
+      wakeKeys()
       turn += Math.PI / 2
       queue()
     }
@@ -763,6 +802,7 @@ const Phone = (() => {
       return flat
     },
     resume() {
+      stopKeys()
       releasePanel()
       state('focus')
       work.hidden = false

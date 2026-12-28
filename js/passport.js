@@ -25,20 +25,10 @@ const Passport = (() => {
       <text x="110" y="103" text-anchor="middle" font-size="45" font-family="Georgia,serif">M</text>
       <g transform="translate(110 171) rotate(-90) scale(1.6)">${plane}</g></svg>`
   }
-  const tooling = `<svg class="ppTooling" aria-hidden="true" viewBox="0 0 240 340" preserveAspectRatio="none" fill="none" stroke="currentColor">
-    ${repeat(
-      4,
-      (
-        i,
-      ) => `<g transform="translate(${i % 2 ? 240 : 0} ${i > 1 ? 340 : 0}) scale(${i % 2 ? -1 : 1} ${i > 1 ? -1 : 1})">
-      <path stroke-width=".85" d="M0 35V14Q0 0 14 0H49M4 24V14Q4 4 14 4H28M6 6Q31 7 10 21Q9 11 21 10Q7 31 6 6Z"/>
-      <path fill="currentColor" stroke="none" d="M10 27l2 4-2 4-2-4ZM27 10l4-2 4 2-4 2Z"/></g>`,
-    )}
-    </svg>`
   const cover = () =>
     act(
       `<span class="ppBrand">MERCER</span><span class="ppClub">INTERNATIONAL</span>
-      ${tooling}${crest()}<span class="ppTitle">PASSPORT</span><span class="ppYear">✦　WORLD EDITION　✦</span><span class="ppIssue">2005</span>`,
+      ${crest()}<span class="ppTitle">PASSPORT</span><span class="ppYear">✦　WORLD EDITION　✦</span>`,
       'leaf:next',
       'ppLeaf ppCover',
       'aria-label="Открыть паспорт"',
