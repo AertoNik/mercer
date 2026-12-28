@@ -89,7 +89,7 @@ const defaultSettings = {
   date: 'short',
   phone: 'executive',
   auto: true,
-  intro: true,
+  intro: false,
   reduce: false,
   quality: 'auto',
   difficulty: 1,

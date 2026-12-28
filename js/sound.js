@@ -84,8 +84,13 @@ const Sound = (() => {
       src.connect(eq).connect(a).connect(master)
       src.start(t + offset)
     }
-    if (s.vibration && ['press', 'open', 'slide', 'spin', 'task', 'habit', 'close'].includes(name))
+    if (s.vibration && ['press', 'wake', 'open', 'slide', 'spin', 'task', 'habit', 'close'].includes(name))
       navigator.vibrate?.(12)
+    if (name === 'wake') {
+      shot('key', 0.64, 1.1)
+      shot('return', 0.2, 1.12, 0.085)
+      return
+    }
     if (name === 'press' || name === 'release')
       return shot(name === 'press' ? 'key' : 'return', name === 'press' ? 0.77 : 0.26)
     if (name === 'lock')

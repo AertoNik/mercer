@@ -591,10 +591,11 @@ const Phone = (() => {
       let u = clamp((t - anim.start) / anim.length)
       const seg = (v, x, y) => ease(clamp((v - x) / (y - x)))
       if (anim.type === 'open') {
-        current = seg(u, 0, anim.auto ? 0.6 : 1)
-        focus = anim.auto ? seg(u, 0.63, 1) : 0
-        // Light up during the opening stroke, never add a pause before the menu.
-        const menuAt = anim.auto ? (anim.intro ? 0.63 : 0.6) : 0.99
+        // A bar phone wakes on a key press, without waiting for a hinge stroke.
+        const stroke = anim.quickWake ? 0.36 : 0.6
+        current = seg(u, 0, anim.auto ? stroke : 1)
+        focus = anim.auto ? seg(u, stroke + 0.03, 1) : 0
+        const menuAt = anim.auto ? stroke + (anim.intro ? 0.03 : 0) : 0.99
         if (anim.intro && !flat && anim.length > 1 && u < menuAt) {
           const start = code === 'prestige' ? 0.24 : code === 'onyx' || code === 'titanium' ? 0.35 : 0.5
           const progress = u / (anim.auto ? 0.6 : 1)
@@ -608,8 +609,8 @@ const Phone = (() => {
         }
         if (current > 0.94 && !anim.lit) {
           anim.lit = true
-          sound('lock')
-          sound('light')
+          if (code !== 'prestige') sound('lock')
+          if (anim.intro && code !== 'prestige') sound('light')
         }
         if (u >= menuAt && !anim.menu) {
           anim.menu = true
@@ -635,7 +636,7 @@ const Phone = (() => {
         if (view === 'closed') {
           releasePanel()
           work.hidden = true
-          sound(frontFacing() ? 'lock' : 'close')
+          if (code !== 'prestige') sound(frontFacing() ? 'lock' : 'close')
           paint()
         }
         if (testing) preview.querySelector('[data-act=flip]').textContent = current ? 'Закрыть' : 'Открыть'
@@ -651,6 +652,9 @@ const Phone = (() => {
         work.hidden = true
       }
       const standby = frontFacing() && (code !== 'revolve' || current < 0.08)
+      if (cover) cover.material.color.setScalar(1 - ease(clamp(current / 0.22)))
+      if (frontFacing() && !anim?.splash)
+        display.material.color.setScalar(0.7 + 0.3 * ease(clamp(current / 0.8)))
       display.visible = !live && (standby || !!anim?.splash || (testing && current > 0.94))
       lightKeys(t)
       const remaining = pose(t)
@@ -680,16 +684,21 @@ const Phone = (() => {
     }
     state(type === 'open' || type === 'zoom' ? 'opening' : 'closing')
     const opening = type === 'open' && !testing
-    const intro = opening && firstOpen && settings.intro
+    // Old profiles had intro=true by default. Only an explicit choice enables startup.
+    const intro = opening && firstOpen && settings.wakeMode === 'startup'
+    const quickWake = opening && code === 'prestige' && !intro
     if (opening) firstOpen = false
     anim = {
       type,
       intro,
+      quickWake,
       from: focus,
       auto,
       start: performance.now(),
-      length:
-        skip || reduced() || flat ? 1 : type === 'open' ? (auto ? 1720 : 890) : type === 'close' ? 1160 : 580,
+      length: skip || reduced() || flat ? 1
+        : quickWake ? (auto ? 1050 : 380)
+        : type === 'open' ? (auto ? 1720 : 890)
+        : type === 'close' ? 1160 : 580,
     }
     if (type === 'open' || type === 'close')
       sound(
@@ -698,7 +707,7 @@ const Phone = (() => {
           : code === 'revolve'
             ? 'spin'
             : code === 'prestige'
-              ? 'press'
+              ? 'wake'
               : type === 'close'
                 ? 'release'
                 : type,
@@ -751,11 +760,13 @@ const Phone = (() => {
       const z = o.position.z
       o.position.z -= 0.055
       queue()
-      sound('press')
+      // On a bar phone the closing action itself already plays the full key stroke.
+      const locks = code === 'prestige' && ['Key_end', 'Key_#', 'Key_back', 'Key_wake', 'Key_Lock'].includes(s)
+      if (!locks) sound('press')
       setTimeout(() => {
         o.position.z = z
         queue()
-        sound('release')
+        if (!locks) sound('release')
         hardware(s.slice(4))
       }, 76)
     } else if (s.startsWith('Nav') || s.startsWith('Pip') || s.startsWith('Arrow')) {
@@ -771,7 +782,7 @@ const Phone = (() => {
               ? 'up'
               : 'down',
       )
-    } else if (['volumeUp', 'volumeDown', 'wake'].includes(s)) hardware(s)
+    } else if (['volumeUp', 'volumeDown', 'wake', 'Lock'].includes(s)) hardware(s)
     else transition('zoom')
   }
   stage.onpointerdown = (e) => {

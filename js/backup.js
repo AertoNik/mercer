@@ -67,6 +67,7 @@ function validate(data) {
       ['short', 'numeric'].includes(settings.date) &&
       [settings.mechanics, settings.volume, settings.signals].every((v) => int(v) && v >= 0 && v <= 100),
   )
+  if (settings.wakeMode !== undefined) check(['daily', 'startup'].includes(settings.wakeMode))
   if (settings.interfaces !== undefined)
     check(
       obj(settings.interfaces) &&
@@ -378,7 +379,7 @@ function settingsView(h) {
         .map(([id, v]) => (id === 'sms' ? Inbox.button() : act(v + '  ›', 'go:' + id)))
         .join(
           '',
-        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.6.6 · The Good Life Edition · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
+        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.6.7 · The Good Life Edition · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
       'Профиль',
       'go:profile',
     )
@@ -433,9 +434,15 @@ function settingsView(h) {
           flat: '2D без WebGL',
         },
         s.quality,
-      )
+      ) +
+      select(
+        'При открытии',
+        'wakeMode',
+        { daily: 'Повседневный режим', startup: 'Фирменная заставка' },
+        s.wakeMode || 'daily',
+      ) +
+      '<small>Если включена, заставка появится один раз после запуска MERCER.</small>'
     for (let [k, v] of Object.entries({
-      intro: 'Заставка при первом открытии',
       auto: 'Приближать экран',
       reduce: 'Сократить анимации',
     }))
@@ -491,10 +498,10 @@ async function settingsAction(a) {
             : id === 'revolve'
               ? 'spin'
               : id === 'prestige'
-                ? 'press'
+                ? 'wake'
                 : 'open',
         )
-        Sound.play('boot')
+        if (db.settings.wakeMode === 'startup') Sound.play('boot')
       } finally {
         db.settings = old
       }
@@ -564,6 +571,8 @@ function valuesFrom(form) {
   let values = { ...db.settings }
   for (let el of form.elements) {
     if (!el.name) continue
+    // Keep the legacy flag in sync for older readers of the export.
+    if (el.name === 'wakeMode') values.intro = el.value === 'startup'
     if (el.name === 'interfaceMode') {
       values.interfaces = { ...values.interfaces, [form.elements.phone.value]: el.value }
       continue

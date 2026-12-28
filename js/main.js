@@ -231,7 +231,7 @@ $('#work').onclick = (e) => {
   if (!btn) return
   Sound.unlock()
   const key = btn.dataset.a
-  if (!['back', 'tick', 'leaf'].includes((key === 'center' ? footerAction : key).split(':')[0]))
+  if (!['back', 'tick', 'leaf', 'close'].includes((key === 'center' ? footerAction : key).split(':')[0]))
     Sound.play('confirm')
   if (key === 'center' && footerAction === 'submit') return page.querySelector('form').requestSubmit()
   run(() => dispatch(key))
