@@ -126,27 +126,39 @@ function career() {
   let { level, count, salary } = totals()
   layout(
     'Карьера',
-    `<div class="pad">${Market.businessCard(level)}<h3>${ranks[level][1]}</h3>${split('Ставка зарплаты', rateLabel(ranks[level][4]))}${split('Карьерный заработок', money(salary))}${split('Активные дни', count)}${progress({ level, count, salary })}${act('<span aria-hidden="true"></span>Личное дело <small>PERSONNEL FILE</small>', 'go:personnel', 'btn hrButton')}${act('Письма от MERCER', 'go:letters')}<details><summary>Должности и условия</summary><small>Для повышения нужны и зарплата, и активные дни. Премии и покупки на прогресс не влияют.</small>${ranks.map((r, i) => `<div class="rankTerms">${split(r[1], rateLabel(r[4]))}<small>${i ? money(threshold(i)[0]) + ' · ' + threshold(i)[1] + ' дн. · премия ' + money(rankBonus(i)) : 'Начальная должность'}</small></div>`).join('')}</details></div>${title('Повышения')}${transactions(db.ledger.filter((l) => l.type === 'promotion'))}`,
+    `<div class="pad"><div class="cardMount">${Market.businessCard(level)}</div><h3>${ranks[level][1]}</h3>${split('Ставка зарплаты', rateLabel(ranks[level][4]))}${split('Карьерный заработок', money(salary))}${split('Активные дни', count)}${progress({ level, count, salary })}${act('<span aria-hidden="true"></span>Личное дело <small>PERSONNEL FILE</small>', 'go:personnel', 'btn hrButton')}${act('Письма от MERCER', 'go:letters')}<details><summary>Должности и условия</summary><small>Для повышения нужны и зарплата, и активные дни. Премии и покупки на прогресс не влияют.</small>${ranks.map((r, i) => `<div class="rankTerms">${split(r[1], rateLabel(r[4]))}<small>${i ? money(threshold(i)[0]) + ' · ' + threshold(i)[1] + ' дн. · премия ' + money(rankBonus(i)) : 'Начальная должность'}</small></div>`).join('')}</details></div>${title('Повышения')}${transactions(db.ledger.filter((l) => l.type === 'promotion'))}`,
     'Профиль',
     'go:profile',
     pad(level + 1) + ' / 10',
   )
-  const card = page.querySelector('.paper')
+  if (db.settings.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  // Read the fixed mount, not the changing perspective bounds of the paper.
+  const mount = page.querySelector('.cardMount')
+  const card = mount.firstElementChild
   const foil = card.querySelector('linearGradient')
-  card.onpointermove = (e) => {
-    if (db.settings.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const r = card.getBoundingClientRect()
-    foil?.setAttribute(
-      'gradientTransform',
-      'translate(' + 250 * ((e.clientX - r.left) / r.width - 0.5) + ' 0)',
-    )
-    card.style.transform = `perspective(600px) rotateX(${6 - (12 * (e.clientY - r.top)) / r.height}deg) rotateY(${(10 * (e.clientX - r.left)) / r.width - 5}deg)`
+  let frame = 0, x, y
+  function tilt() {
+    frame = 0
+    if (!mount.isConnected) return
+    const r = mount.getBoundingClientRect()
+    if (!r.width || !r.height) return
+    const u = Math.max(0, Math.min(1, (x - r.left) / r.width)) - 0.5
+    const v = Math.max(0, Math.min(1, (y - r.top) / r.height)) - 0.5
+    foil?.setAttribute('gradientTransform', 'translate(' + 250 * u + ' 0)')
+    card.style.transform = `perspective(600px) rotateX(${-12 * v}deg) rotateY(${10 * u}deg)`
   }
-  card.onpointerleave = () => {
+  mount.onpointermove = (e) => {
+    if (!e.isPrimary) return
+    x = e.clientX
+    y = e.clientY
+    if (!frame) frame = requestAnimationFrame(tilt)
+  }
+  mount.onpointercancel = mount.onpointerleave = mount.onpointerup = () => {
+    cancelAnimationFrame(frame)
+    frame = 0
     card.style.transform = ''
     foil?.removeAttribute('gradientTransform')
   }
-  card.onpointerup = card.onpointerleave
 }
 function shop(h) {
   h.tab ??= 'phone'

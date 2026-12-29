@@ -1,6 +1,6 @@
 'use strict'
 const prefix = 'mercer-' + self.registration.scope + '-'
-const cacheName = prefix + '2.7.1'
+const cacheName = prefix + '2.8'
 const core = [
   './',
   './index.html',
@@ -78,8 +78,9 @@ self.addEventListener('fetch', (e) => {
         if (photo) return photo
       }
       try {
-        let r = await fetch(req, { cache: 'no-cache' })
-        if (r.ok && r.status === 200) await cache.put(req, r.clone()).catch(() => {})
+        const r = await fetch(req, { cache: 'no-cache' })
+        // Stream the response while the copy is stored.
+        if (r.ok && r.status === 200) e.waitUntil(cache.put(req, r.clone()).catch(() => {}))
         return r
       } catch {
         return (

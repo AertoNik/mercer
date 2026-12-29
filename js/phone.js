@@ -486,6 +486,8 @@ const Phone = (() => {
     let token = ++serial
     anim = null
     current = focus = turn = tip = tilt = 0
+    // A different handset needs its own menu painted before the first zoom.
+    if (!testing && id !== code) warmed = false
     settings = opts
     code = id
     Catalog.environment(settings)

@@ -11,8 +11,8 @@ const Market = (() => {
   const period = (x) => (x.group === 1 ? 'мес.' : 'сут.')
   const link = (s, a, cls = '') => act(s, a, 'wapLink ' + cls)
   const button = (s, a, off = false) => act(s, a, 'btn primary', off ? 'disabled' : '')
-  const photo = (id, alt = '') =>
-    `<img src="./assets/market/${id}.webp" loading="lazy" decoding="async" alt="${esc(alt)}">`
+  const photo = (id, alt = '', priority = false) =>
+    `<img src="./assets/market/${id}.webp" ${priority ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'} alt="${esc(alt)}">`
   const credit = (id) => {
     const [title, author, license, url] = MarketPhotos[id]
     const commons = 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(title)
@@ -69,8 +69,14 @@ const Market = (() => {
     return button('MERCER Market' + (n ? ' · сроки (' + n + ')' : '') + '  ›', 'go:market')
   }
   // Each plate is drawn at the same 3.5 × 2 inch scale. Type stays vector at any zoom.
+  let lastCard, measure
   function businessCard(rank) {
     const owner = person()
+    if (lastCard?.rank !== rank || lastCard.owner !== owner)
+      lastCard = { rank, owner, html: drawCard(rank, owner) }
+    return lastCard.html
+  }
+  function drawCard(rank, owner) {
     if (rank === 0)
       return `<div class="plaque paper rankCard rank0"><div class="callingBrand">MERCER<span>C O R P O R A T I O N</span></div>
       <div class="callingName"><b>${esc(owner.slice(0, 32))}</b><span>${ranks[0][0].toUpperCase()}</span></div>
@@ -84,8 +90,8 @@ const Market = (() => {
       .join('')
     const serif = "Georgia, 'Times New Roman', serif",
       sans = 'Arial, sans-serif'
-    const measure = document.createElement('canvas').getContext('2d')
-    const foil = `url(#mercerFoil${rank})`
+    measure ??= document.createElement('canvas').getContext('2d')
+    const foil = `url(#mercerFoil${rank}) var(--foil)`
     const accent = rank >= 6 ? foil : 'var(--foil)'
     const text = (
       label,
@@ -277,7 +283,7 @@ const Market = (() => {
           ? ['#694123', '#ac7039', '#613918']
           : ['#c39146', '#fff0b9', '#d1a058']
     return `<div class="plaque paper rankCard stationery rank${rank}">
-      <svg viewBox="0 0 700 395" role="img" aria-label="${esc('Mercer Corporation · ' + owner + ' · ' + position + ' · Manhattan, New York')}">
+      <svg width="700" height="395" viewBox="0 0 700 395" role="img" aria-label="${esc('Mercer Corporation · ' + owner + ' · ' + position + ' · Manhattan, New York')}">
       ${
         rank >= 6
           ? `<defs><linearGradient id="mercerFoil${rank}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="700" y2="175" spreadMethod="reflect">
@@ -309,7 +315,7 @@ const Market = (() => {
       ${a.length > 1 ? link('Договоров к продлению · ' + a.length + '<em>›</em>', 'go:contracts', 'alarm') : a.map((c) => link(esc(D.byId.get(c.ref).name) + ' · ' + alertText(c), 'offer:' + c.ref, 'alarm')).join('')}
       ${section('Личный кабинет')}
       ${row('Моё имущество', b.owned.size, 'estate') + row('Мои договоры', b.active.size, 'contracts') + row('Паспорт путешествий', 'Стран · ' + Passport.count(b), 'passport') + row('Избранное', favorites().length, 'stars') + row('Сообщения', ops.length, 'mMail')}
-      <div class="finePrint">The Good Life Edition · ${D.items.length} предложений · Цены в виртуальных долларах США. Реальных платежей нет.</div>`,
+      <div class="finePrint">Prestige Edition · ${D.items.length} предложений · Цены в виртуальных долларах США. Реальных платежей нет.</div>`,
       'Купить',
       'catalog:buy',
     )
@@ -342,9 +348,9 @@ const Market = (() => {
             : ''),
     )
   }
-  function row(x, rent, subtitle = '', action = 'offer:', cost = '') {
+  function row(x, rent, subtitle = '', action = 'offer:', cost = '', priority = false) {
     return link(
-      `${photo(illustrations(x)[0])}<span><b>${esc(x.name)}</b><small>${esc(subtitle || (x.year ? odometer(x) : x.trip ? x.trip.country + ' · ' + x.details.split(' · ')[0] : x.details))}</small><strong>${cost || price(x, rent)}</strong></span><em>›</em>`,
+      `${photo(illustrations(x)[0], '', priority)}<span><b>${esc(x.name)}</b><small>${esc(subtitle || (x.year ? odometer(x) : x.trip ? x.trip.country + ' · ' + x.details.split(' · ')[0] : x.details))}</small><strong>${cost || price(x, rent)}</strong></span><em>›</em>`,
       action + x.id,
       'listing',
     )
@@ -377,24 +383,25 @@ const Market = (() => {
     const travel = h.group === 6
     if (travel && h.region && h.region !== 'all') xs = xs.filter((x) => x.trip.region === h.region)
     const carTab = h.group === 0 && !r
-    if (carTab) xs = xs.filter((x) => Boolean(x.year) === Boolean(h.used))
+    if (carTab && !h.premium) xs = xs.filter((x) => Boolean(x.year) === Boolean(h.used))
     const order = { low: 'Сначала дешевле', high: 'Сначала дороже' }
-    if (xs.some((x) => x.goodLife)) order.latest = 'Сначала новинки'
+    const edition = (x) => x.priceNote ? 2 : x.goodLife ? 1 : 0
+    if (xs.some(edition)) order.latest = 'Сначала новинки'
     xs.sort((a, b) =>
-      (h.sort === 'latest' && Number(b.goodLife) - Number(a.goodLife)) ||
+      (h.sort === 'latest' && edition(b) - edition(a)) ||
       (a[field] - b[field]) * (h.sort === 'high' ? -1 : 1),
     )
     const toolbar = `<div class="wpSort">${select('Порядок', 'mSort', order, h.sort || 'low')}</div>`
     screen(
       D.groups[h.group],
-      (curated.length
+      (carTab
+        ? tabs({ new: 'Новые', used: 'С пробегом', premium: 'Премиум' }, 'carType', h.premium ? 'premium' : h.used ? 'used' : 'new')
+        : curated.length
         ? premiumTabs(h, 'Все', `Премиум · ${collected}/${curated.length}`)
         : travel
           ? link('<b>Паспорт путешествий</b><em>›</em>', 'go:passport') +
             `<div class="wpSort">${select('Регион', 'mRegion', D.regions, h.region || 'all')}</div>`
-          : carTab
-            ? tabs({ new: 'Новые', used: 'С пробегом' }, 'carType', h.used ? 'used' : 'new')
-            : section(
+          : section(
                 h.group >= 6
                   ? h.group === 9
                     ? 'Без автопродления'
@@ -404,7 +411,7 @@ const Market = (() => {
                     : 'Купить',
               )) +
         toolbar +
-        results(h, xs, (x) =>
+        results(h, xs, (x, index) =>
           row(
             x,
             r,
@@ -415,6 +422,9 @@ const Market = (() => {
                   ? 'Подключено'
                   : 'В аренде'
                 : '',
+            'offer:',
+            '',
+            index < 2,
           ),
         ),
     )
@@ -423,14 +433,18 @@ const Market = (() => {
     const ids = illustrations(x),
       i = h.slide || 0,
       id = ids[i]
-    return `<div class="wpImage">${act(photo(id, x.name), 'photo', 'zoomPhoto', 'aria-label="Увеличить фото"')}
+    return `<div class="wpImage">${act(photo(id, x.name, true), 'photo', 'zoomPhoto', 'aria-label="Увеличить фото"')}
       ${ids.length > 1 ? act(`Фото ${i + 1} / ${ids.length} ›`, 'turnPhoto', 'nextPhoto') : ''}</div>`
   }
   function info(x) {
     const source = MarketPhotos.prices[x.number]
     const historical = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noreferrer">${label}</a>`
     let reason = 'Оценочная стоимость в долларах середины 2000-х.'
-    if (x.goodLife && x.group === 1 && source) {
+    if (x.priceNote) {
+      reason = (x.estimate ? 'Оценка в ценах 2005 года. ' : '') + historical(source, esc(x.priceNote))
+      if (x.priceNote.includes('€'))
+        reason += ' · ' + historical('https://fred.stlouisfed.org/data/AEXUSEU', 'Средний курс 2005 г. · $1,2449 за евро')
+    } else if (x.goodLife && x.group === 1 && source) {
       reason = historical(source, 'Сделка 2005 года · реестр Нью-Йорка')
     } else if (x.goodLife && x.group !== 1) {
       reason = x.estimate
@@ -492,7 +506,7 @@ const Market = (() => {
     } else if (source) reason = historical(source, 'Ориентир цены покупки · США')
     const subject =
       x.group === 1
-        ? 'Снимки района или здания.'
+        ? (x.priceNote ? 'Фото района или похожего объекта. Параметры жилья условные.' : 'Снимки района или здания.')
         : x.service
           ? 'Снимки разных лет иллюстрируют услугу или место.'
           : 'Фото модели или серии. Год съёмки и комплектация могут отличаться.'
@@ -688,7 +702,7 @@ const Market = (() => {
         i = h.slide || 0
       screen(
         'Фото ' + (i + 1) + ' / ' + ids.length,
-        `<div class="bigPhoto">${photo(ids[i], x.name)}<b>${esc(x.name)}</b>${credit(ids[i])}</div>`,
+        `<div class="bigPhoto">${photo(ids[i], x.name, true)}<b>${esc(x.name)}</b>${credit(ids[i])}</div>`,
         ids.length > 1 ? 'Ещё фото' : 'Назад',
         ids.length > 1 ? 'turnPhoto' : 'back',
       )
@@ -793,6 +807,7 @@ const Market = (() => {
         render()
         break
       case 'carType':
+        h.premium = b === 'premium'
         h.used = b === 'used'
         h.scroll = h.index = 0
         render()

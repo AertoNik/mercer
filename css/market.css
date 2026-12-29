@@ -377,6 +377,10 @@
   margin: 8px 10px;
 }
 /* Business stationery. The rank is derived from posted promotions. */
+.cardMount > .rankCard {
+  backface-visibility: hidden;
+  will-change: transform;
+}
 .paper.rankCard {
   --foil: #3e4650;
   --stock: #fff;
