@@ -313,15 +313,22 @@ function record(x, d, value) {
   else delete db.marks[k]
   return completed ? promote() : ''
 }
-// All pre-2.7 profiles include V1, even when their selected handset is another model.
-const bundled = (id, s) => id === 'metro' || (id === 'executive' && s.starter === undefined)
-const owns = (id, s = db) => bundled(id, s) || s.ledger.some((l) => l.type === 'purchase' && l.ref === id)
+const bundled = (id) => id === 'metro'
+const owns = (id, s = db) => bundled(id) || s.ledger.some((l) => l.type === 'purchase' && l.ref === id)
+// Pre-2.7 profiles have no starter tag. Only replace an unpaid, selected V1.
+// Keep receipts and the original snapshot intact, including during import preview.
+function migrateHandset(data) {
+  if (data.starter !== undefined || data.settings.phone !== 'executive' || owns('executive', data)) return data
+  return { ...data, settings: { ...data.settings, phone: 'metro' } }
+}
 function buy(id, personal = false) {
   let reward = personal && db.rewards.find((r) => r.id === id)
   if (!reward && (!Object.hasOwn(goods, id) || owns(id))) throw Error('Этот товар уже куплен')
   let amount = reward ? reward.price : goods[id][2] * 100
   if (totals().balance < amount) throw Error('Недостаточно виртуальных средств')
   post(reward ? 'reward' : 'purchase', -amount, reward ? reward.name : goods[id][1], id)
+  // Older 2.7 readers require this tag to recognise a paid V1 receipt.
+  if (!reward && id === 'executive') db.starter = 'metro'
 }
 // One snapshot per transaction. Compare revision inside the IDB write lock.
 const Store = (() => {
@@ -364,7 +371,7 @@ const Store = (() => {
     }
     if (data) {
       if (data.version !== 1) throw Error('Нужна другая версия MERCER. Данные сохранены.')
-      db = data
+      db = migrateHandset(data)
       version = data.revision
       db.settings = { ...defaultSettings, ...db.settings }
     }
