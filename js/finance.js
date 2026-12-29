@@ -1,14 +1,11 @@
 'use strict'
 function transactions(items) {
   return (
-    items
-      .slice()
-      .reverse()
-      .map(
+    archiveRows(items.slice().reverse(),
         (l) =>
           `<div class="row"><div class="content">${esc(l.title)}<small>${esc({ task: 'Задача', habit: 'Привычка', promotion: 'Повышение', purchase: 'Покупка', reward: 'Награда', undo: 'Отмена', ...MarketBook.labels, ...Securities.labels }[l.type])} · ${l.date}${l.rate10 > 10 ? ' · ' + money(l.base) + ' ' + rateLabel(l.rate10) : ''}</small></div><b class="${l.amount > 0 ? 'gain' : 'danger'}">${l.amount > 0 ? '+' : ''}${money(l.amount)}</b></div>`,
       )
-      .join('') || emptyMsg('Здесь появятся операции.')
+      || emptyMsg('Здесь появятся операции.')
   )
 }
 function bank() {
@@ -46,8 +43,7 @@ function personnel(h) {
   const fmt = d => d.split('-').reverse().join('.')
   const start = shift(now, -30)
   let assignments = 0, hits = 0, days = 0, complete = 0
-  for (const d of dates(start, end)) {
-    const work = plan(d)
+  for (const [d, work] of planRange(start, end)) {
     if (!work.length) continue
     const n = work.filter(x => done(x, d)).length
     assignments += work.length
@@ -217,10 +213,10 @@ function stats(h) {
     habitHits = 0,
     active = 0,
     count = 0
-  for (let d of dates(start, t)) {
+  for (const [d, list] of planRange(start, t)) {
     let n = 0,
       planned = 0
-    for (let x of plan(d)) {
+    for (const x of list) {
       planned++
       const m = mark(x, d),
         ok = Number(!!m?.done),

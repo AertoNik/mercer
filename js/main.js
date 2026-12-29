@@ -52,6 +52,29 @@ const tabs = (options, key, value) =>
     .map(([id, s]) => act(s, key + ':' + id, id == value ? 'on' : ''))
     .join('')}</div>`
 const split = (s, n) => `<div class="between"><span>${s}</span><b>${n}</b></div>`
+// Keep long archives small in the DOM. Filtering and totals always use the full dataset.
+function archiveRows(items, draw) {
+  const limit = 40
+  if (items.length <= limit) return items.map(draw).join('')
+  const h = here(), pages = Math.ceil(items.length / limit)
+  const i = h.archive = Math.min(h.archive || 0, pages - 1)
+  const options = Array.from({ length: pages }, (_, n) =>
+    `<option value="${n}" ${n === i ? 'selected' : ''}>${n * limit + 1}–${Math.min(items.length, (n + 1) * limit)} из ${items.length}</option>`)
+  const arrow = (text, n, label) => act(text, 'archive:' + n, 'btn',
+    `aria-label="${label}" ${n < 0 || n >= pages ? 'disabled' : ''}`)
+  return `<div class="archiveNav">${arrow('‹', i - 1, 'Предыдущая страница')}
+    <select name="archivePage" aria-label="Страница списка">${options.join('')}</select>
+    ${arrow('›', i + 1, 'Следующая страница')}</div>` +
+    items.slice(i * limit, (i + 1) * limit).map(draw).join('') +
+    (i + 1 < pages ? act('Далее ›', 'archive:' + (i + 1), 'btn archiveNext') : '')
+}
+function archivePage(n) {
+  const h = here()
+  h.archive = Math.max(0, Number(n) || 0)
+  h.scroll = 0
+  render()
+  if (h.id === 'bank') page.querySelector('.archiveNav')?.scrollIntoView({ block: 'start' })
+}
 function toast(s, t = 2700) {
   clearTimeout(toastTimer)
   $('#toast').classList.remove('smsNotice', 'daySummary')
@@ -193,6 +216,7 @@ async function dispatch(key) {
     return
   if (a === 'home') return home()
   if (a === 'back') return back()
+  if (a === 'archive') return archivePage(b)
   if (a === 'select') return go(routes[selected])
   if (a === 'go') return go(b)
   if (a === 'submit') {
@@ -257,6 +281,7 @@ page.oninput = (e) => {
   if (e.target.name === 'repeat') $('#customDays').hidden = e.target.value !== 'custom'
 }
 page.onchange = (e) => {
+  if (e.target.name === 'archivePage') return archivePage(e.target.value)
   if (here().id === 'edit' && e.target.name === 'iconSet') {
     for (const grid of page.querySelectorAll('.habitChoices[data-set]'))
       grid.hidden = grid.dataset.set !== e.target.value
@@ -336,6 +361,7 @@ function rephone() {
 async function boot() {
   try {
     await Store.open()
+    BackupReminder.init()
     await Securities.sync()
     await MarketBook.sync()
   } catch (e) {
@@ -391,6 +417,7 @@ async function boot() {
         }
       }
       if (today() !== d) {
+        BackupReminder.refresh()
         try {
           await MarketBook.sync()
         } catch (e) {

@@ -71,23 +71,23 @@ const Report = (() => {
     return r
   }
   function list(h, start, t) {
-    let html = ''
-    const days = [...dates(start, t)]
-    for (const x of db.items) {
-      if (x.kind !== h.kind) continue
-      const r = read(x, days)
-      if (!r.count) continue
+    const byItem = new Map()
+    for (const [d, list] of planRange(start, t, h.kind)) for (const x of list) {
+      if (!byItem.has(x)) byItem.set(x, [])
+      byItem.get(x).push(d)
+    }
+    return archiveRows(db.items.filter(x => byItem.has(x)), x => {
+      const r = read(x, byItem.get(x))
       const q = [...r.groups.values()]
       const sub = [q.length === 1 ? amount(q[0]) : q.length ? 'Разные единицы' : '', money(r.cash)]
         .filter(Boolean)
         .join(' · ')
-      html += act(
+      return act(
         `<span class="content">${HabitIcons.image(x)}<b>${esc(x.name)}</b><small>${sub}</small></span><b>${r.hits}/${r.count} ›</b>`,
         'recordInfo:' + x.id,
         'row reportRow',
       )
-    }
-    return html || emptyMsg('За этот период записей нет.')
+    }) || emptyMsg('За этот период записей нет.')
   }
   function detail(h, x, start, t) {
     const r = read(x, dates(start, t), true)

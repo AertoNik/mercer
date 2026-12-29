@@ -122,7 +122,7 @@ function validate(data) {
         str(x.description) && str(x.time) && ['high', 'normal', 'low'].includes(x.priority) && x.goal === 1,
       )
   }
-  for (let x of [...data.notes, ...data.diary]) {
+  for (const list of [data.notes, data.diary]) for (const x of list) {
     check(
       str(x.title) &&
         str(x.body) &&
@@ -131,7 +131,7 @@ function validate(data) {
         arr(x.list) &&
         x.list.every((l) => obj(l) && bool(l.checked) && str(l.text)),
     )
-    if (data.diary.includes(x))
+    if (list === data.diary)
       check(x.type === 'diary' && moods.includes(x.mood) && [x.good, x.improve, x.tomorrow].every(str))
     else check(['note', 'list'].includes(x.type))
   }
@@ -330,6 +330,7 @@ async function copyString(str) {
   try {
     await navigator.clipboard.writeText(str)
     toast('Скопировано')
+    return true
   } catch {
     let t = document.createElement('textarea')
     t.value = str
@@ -339,6 +340,42 @@ async function copyString(str) {
     toast('Выделенный текст можно скопировать вручную')
   }
 }
+// This device's reminder is independent of the portable profile and the recovery snapshot.
+const BackupReminder = (() => {
+  const key = 'mercer-2005-v1.backupReminder'
+  const labels = { file: 'Запрошен экспорт JSON', local: 'Локальная копия', code: 'Код скопирован' }
+  let memory
+  function stamp(kind = '') {
+    memory = { date: today(), kind }
+    try { localStorage.setItem(key, JSON.stringify(memory)) } catch {}
+    return memory
+  }
+  function read() {
+    let v = memory
+    try { v = JSON.parse(localStorage.getItem(key)) || v } catch {}
+    if (!v || typeof v.date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(v.date) ||
+        day(date(v.date)) !== v.date || v.date > today() ||
+        !(v.kind === '' || Object.hasOwn(labels, v.kind))) return stamp()
+    return v
+  }
+  function refresh() {
+    const hint = page.querySelector('[data-backup-hint]')
+    if (!hint) return
+    const { date: d, kind } = read()
+    const due = today() >= shift(d, 14)
+    const last = kind ? labels[kind] + ' · ' + d.split('-').reverse().join('.') : ''
+    const reminder = kind ? 'Пора обновить копию' : 'Пора сделать резервную копию'
+    hint.textContent = hint.closest('button') ? (due ? reminder : '') :
+      [last, due ? reminder : ''].filter(Boolean).join(' · ')
+    hint.hidden = !hint.textContent
+  }
+  function record(kind) {
+    stamp(kind)
+    refresh()
+  }
+  window.addEventListener('storage', e => { if (e.key === key) refresh() })
+  return { init: read, record, refresh }
+})()
 function fileExport(str) {
   let link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([str], { type: 'application/json' }))
@@ -362,10 +399,11 @@ function previewSave(data) {
 function storageView() {
   layout(
     'MERCER Backup',
-    `<div class="pad"><small>Записи хранятся на этом устройстве. Очистка данных сайта может удалить прогресс. Скачивайте копии регулярно.</small>${input('Пароль для файла и кода (необязательно)', 'password', '', 'password', 'autocomplete="off"')}<small>Без пароля данные не зашифрованы. Восстановить забытый пароль невозможно.</small>${act('Скачать копию JSON', 'export', 'btn primary')}${act('Импорт из файла', 'import')}<details><summary>Код переноса</summary>${area('Для больших архивов выберите файл.', 'code')}<div class="flex">${act('Копировать код', 'code')}${act('Прочитать', 'decode')}</div></details>${act('Создать локальную копию', 'snap')}${act('Восстановить локальную копию', 'local')}<small>Одна дополнительная копия в этом браузере, без пароля. Следующая запись заменит предыдущую.</small>${act('Полный сброс', 'reset', 'btn danger')}</div>`,
+    `<div class="pad"><small>Записи хранятся на этом устройстве. Очистка данных сайта может удалить прогресс. Скачивайте копии регулярно.</small><small data-backup-hint hidden></small>${input('Пароль для файла и кода (необязательно)', 'password', '', 'password', 'autocomplete="off"')}<small>Без пароля данные не зашифрованы. Восстановить забытый пароль невозможно.</small>${act('Скачать копию JSON', 'export', 'btn primary')}${act('Импорт из файла', 'import')}<details><summary>Код переноса</summary>${area('Для больших архивов выберите файл.', 'code')}<div class="flex">${act('Копировать код', 'code')}${act('Прочитать', 'decode')}</div></details>${act('Создать локальную копию', 'snap')}${act('Восстановить локальную копию', 'local')}<small>Одна дополнительная копия в этом браузере, без пароля. Следующая запись заменит предыдущую.</small>${act('Полный сброс', 'reset', 'btn danger')}</div>`,
     'Экспорт',
     'export',
   )
+  BackupReminder.refresh()
 }
 function settingsView(h) {
   const s = db.settings
@@ -380,13 +418,14 @@ function settingsView(h) {
         sms: 'SMS-сообщения',
         shop: 'MERCER Boutique',
       })
-        .map(([id, v]) => (id === 'sms' ? Inbox.button() : act(v + '  ›', 'go:' + id)))
+        .map(([id, v]) => (id === 'sms' ? Inbox.button() : act(v + '  ›' + (id === 'data' ? '<small data-backup-hint hidden></small>' : ''), 'go:' + id)))
         .join(
           '',
-        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 3.0 · Executive Edition · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
+        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 3.0.1 · Executive Edition · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
       'Профиль',
       'go:profile',
     )
+    BackupReminder.refresh()
     return
   }
   if (h.id === 'data') return storageView()
@@ -518,6 +557,7 @@ async function settingsAction(a) {
     }
     case 'export':
       fileExport(await pack(pass()))
+      BackupReminder.record('file')
       break
     case 'import':
       $('#import').click()
@@ -525,7 +565,7 @@ async function settingsAction(a) {
     case 'code': {
       const code = 'M1.' + as64(await zip(await pack(pass())))
       page.querySelector('[name=code]').value = code
-      await copyString(code)
+      if (await copyString(code)) BackupReminder.record('code')
       break
     }
     case 'decode': {
@@ -540,6 +580,7 @@ async function settingsAction(a) {
     }
     case 'snap':
       await Store.save(null, 'backup')
+      BackupReminder.record('local')
       toast('Копия сохранена в этом браузере')
       break
     case 'local': {
@@ -556,6 +597,7 @@ async function settingsAction(a) {
           MarketBook.settle()
           Securities.settle()
         })
+        BackupReminder.record()
         home()
         rephone()
         toast('Прогресс восстановлен')
@@ -570,6 +612,7 @@ async function settingsAction(a) {
           db = empty()
         })
         await Store.save(null, 'backup')
+        BackupReminder.record()
         home()
         rephone()
       }

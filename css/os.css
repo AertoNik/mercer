@@ -858,3 +858,21 @@ header .todayCount {
   .payScale > label { display: flex; align-items: stretch }
   .payScale select { font-size: 13px }
 }
+
+#page .btn [data-backup-hint]:not([hidden]) {
+  display: block;
+  margin-top: 2px;
+  font-weight: 500;
+}
+.archiveNav {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 5px;
+  padding: 5px 8px;
+  background: linear-gradient(#edf1f4, #cad4dd);
+}
+.archiveNav .btn {
+  font-size: 21px;
+}
+.archiveNav select { text-align: center; padding: 4px; }
+.archiveNext { width: 100%; }

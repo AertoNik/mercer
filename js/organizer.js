@@ -56,7 +56,9 @@ function row(x, d, pay) {
   ].filter(Boolean)
   if (habit) {
     if (x.unit !== 'check') sub.push((m?.value || 0) + ' / ' + x.goal + ' ' + progressUnit(x))
-    sub.push('Серия ' + streak(x).current)
+    const series = pay.series ??= new Map()
+    if (!series.has(x)) series.set(x, streak(x).current)
+    sub.push('Серия ' + series.get(x))
   }
   if (!yes && x.price) sub.push('+' + money(payCents(x.price, pay.forDate(x, d))))
   if (yes) sub.push(money(m.amount))
@@ -75,13 +77,14 @@ function listView(h) {
   let body = tabs(tabsMap, 'tab', h.tab),
     rows = []
   if (h.tab === 'past') {
-    rows = Object.values(db.marks)
-      .filter((m) => m.done && byId(db.items, m.id)?.kind === kind)
+    const items = new Map(db.items.filter(x => x.kind === kind).map(x => [x.id, x]))
+    const history = Object.values(db.marks)
+      .filter((m) => m.done && items.has(m.id))
       .sort((a, b) => b.date.localeCompare(a.date))
-      .map((m) => row(byId(db.items, m.id), m.date, pay))
+    rows.push(archiveRows(history, m => row(items.get(m.id), m.date, pay)))
   } else if (h.tab === 'next') {
     let end = shift(t, 30)
-    for (let d of dates(shift(t, 1), end)) for (let x of plan(d, 'task')) rows.push(row(x, d, pay))
+    for (const [d, list] of planRange(shift(t, 1), end, 'task')) for (const x of list) rows.push(row(x, d, pay))
     for (let x of db.items
       .filter((x) => !x.removed && x.kind === 'task' && x.date > end)
       .sort((a, b) => a.date.localeCompare(b.date)))
@@ -246,10 +249,14 @@ function month(d, activity) {
 }
 function calendar(h) {
   const pay = payroll()
-  let d = (h.day ??= today()),
-    xs = plan(d)
+  const d = (h.day ??= today())
+  const first = d.slice(0, 7) + '-01'
+  const last = date(first)
+  last.setMonth(last.getMonth() + 1, 0)
+  const monthPlan = planRange(first, day(last))
+  const xs = monthPlan.get(d)
   let out = month(d, (v) => {
-    let a = plan(v)
+    const a = monthPlan.get(v)
     return a.length
       ? a.every((x) => done(x, v))
         ? 'hit'
@@ -288,41 +295,29 @@ function track(h) {
 }
 function entries(h) {
   let diary = h.id === 'diary'
-  let items = [...(diary ? db.diary : db.notes)].sort((a, b) =>
-    diary ? b.date.localeCompare(a.date) : b.pin - a.pin || b.updated - a.updated,
-  )
   let buttons = diary
     ? act('＋ Запись', 'write:diary', 'btn primary')
     : act('＋ Заметка', 'write:note', 'btn primary') + act('＋ Список', 'write:list')
   layout(
     diary ? 'Дневник' : 'Заметки',
-    `<div class="pad">${input('Поиск', 'search', h.query || '', 'search')}<div class="flex">${buttons}</div></div><div id="results">${items.map((x) => `<div class="row" data-entry="${x.id}">${act(`<b class="ellipsis">${x.pin ? '◆ ' : ''}${esc(x.title || x.body.slice(0, 40) || (x.type === 'list' ? 'Список' : 'Без заголовка'))}</b><small class="ellipsis">${esc(diary ? x.date + ' · ' + x.mood : x.type === 'list' ? x.list.filter((r) => r.checked).length + ' / ' + x.list.length : x.body.slice(0, 90) || short(x.date))}</small>`, 'write:' + x.type + ':' + x.id, 'content')}</div>`).join('')}</div><div class="empty" id="none">Нет записей</div>`,
+    `<div class="pad">${input('Поиск', 'search', h.query || '', 'search')}<div class="flex">${buttons}</div></div><div id="results">${matchingEntries(h)}</div>`,
     'Создать',
     diary ? 'write:diary' : 'write:note',
   )
-  filterEntries(h.query || '')
+}
+function matchingEntries(h) {
+  const diary = h.id === 'diary', query = (h.query || '').toLowerCase()
+  const items = (diary ? db.diary : db.notes).filter(x => !query || [
+    x.title, x.body, x.date, x.mood, x.good, x.improve, x.tomorrow, ...x.list.map(l => l.text),
+  ].join(' ').toLowerCase().includes(query))
+  items.sort((a, b) => diary ? b.date.localeCompare(a.date) : b.pin - a.pin || b.updated - a.updated)
+  return archiveRows(items, x => `<div class="row" data-entry="${x.id}">${act(`<b class="ellipsis">${x.pin ? '◆ ' : ''}${esc(x.title || x.body.slice(0, 40) || (x.type === 'list' ? 'Список' : 'Без заголовка'))}</b><small class="ellipsis">${esc(diary ? x.date + ' · ' + x.mood : x.type === 'list' ? x.list.filter((r) => r.checked).length + ' / ' + x.list.length : x.body.slice(0, 90) || short(x.date))}</small>`, 'write:' + x.type + ':' + x.id, 'content')}</div>`) || '<div class="empty" id="none">Нет записей</div>'
 }
 function filterEntries(q) {
-  here().query = q
-  let count = 0
-  for (let el of page.querySelectorAll('[data-entry]')) {
-    let x = byId(here().id === 'diary' ? db.diary : db.notes, el.dataset.entry)
-    el.hidden = ![
-      x.title,
-      x.body,
-      x.date,
-      x.mood,
-      x.good,
-      x.improve,
-      x.tomorrow,
-      ...x.list.map((l) => l.text),
-    ]
-      .join(' ')
-      .toLowerCase()
-      .includes(q.toLowerCase())
-    if (!el.hidden) count++
-  }
-  $('#none').hidden = count > 0
+  const h = here()
+  h.query = q
+  h.archive = 0
+  $('#results').innerHTML = matchingEntries(h)
 }
 function listLine(v = { text: '', checked: false }) {
   return `<div class="row"><input type="checkbox" aria-label="Куплено" ${v.checked ? 'checked' : ''}><input type="text" value="${esc(v.text)}" aria-label="Пункт списка">${act('×', 'cut', '', 'aria-label="Удалить пункт"')}</div>`
@@ -385,13 +380,20 @@ function saveText(form) {
   if (!v.id) {
     h.item = v.id = uid()
   }
-  h.failed = false
+  // Only supersede a draft whose transaction has not started. A running write
+  // remains protected by Store; navigation waits for the last queued draft.
+  const queued = h.draft
+  h.draft = v
+  if (queued) return
+  const key = diary ? 'diary' : 'notes'
   autosaving = Store.save(() => {
-    let arr = diary ? db.diary : db.notes,
-      x = byId(arr, v.id)
-    if (x) Object.assign(x, v)
-    else arr.push(v)
-  }).catch((e) => {
+    const draft = h.draft
+    delete h.draft
+    h.failed = false
+    const arr = db[key], index = arr.findIndex(x => x.id === draft.id)
+    if (index < 0) arr.push(draft)
+    else arr[index] = { ...arr[index], ...draft }
+  }, 'active', data => ({ ...data, [key]: data[key].slice() })).catch((e) => {
     h.failed = true
     fail(e)
   })
@@ -431,7 +433,7 @@ function setRule(x, paused) {
 async function toggle(x, d, value) {
   let prev = mark(x, d),
     yes = value >= x.goal
-  let notice = await Store.save(() => record(x, d, value))
+  let notice = await Store.saveMark(x, d, value)
   Sound.play(yes ? x.kind : 'back')
   if (yes && !prev?.done) {
     setTimeout(() => Sound.play(notice ? 'promotion' : 'credit'), 145)
@@ -463,6 +465,7 @@ async function organizerAction(a, b, c) {
   switch (a) {
     case 'tab':
       h.tab = b
+      h.archive = 0
       h.scroll = 0
       render()
       break

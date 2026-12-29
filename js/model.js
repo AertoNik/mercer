@@ -12,23 +12,27 @@ function shift(d, n) {
   return day(t)
 }
 function* dates(a, b) {
-  for (let d = a; d <= b; d = shift(d, 1)) yield d
+  const cursor = date(a)
+  for (let d = a; d <= b; d = day(cursor)) {
+    yield d
+    cursor.setDate(cursor.getDate() + 1)
+  }
 }
 function weekday(d) {
   return (date(d).getDay() + 6) % 7
 }
+const dollars = [0, 2].map(minimumFractionDigits =>
+  new Intl.NumberFormat('en-US', { minimumFractionDigits, maximumFractionDigits: 2 }))
 function money(n) {
   return (
     (n < 0 ? '−' : '') +
     '$' +
-    (Math.abs(n) / 100).toLocaleString('en-US', {
-      minimumFractionDigits: n % 100 ? 2 : 0,
-      maximumFractionDigits: 2,
-    })
+    dollars[n % 100 ? 1 : 0].format(Math.abs(n) / 100)
   )
 }
 const cents = (n) => Math.round(Number(n) * 100)
-const short = (d) => date(d).toLocaleDateString('ru', { day: 'numeric', month: 'short' })
+const shortDate = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short' })
+const short = (d) => shortDate.format(date(d))
 const phoneNames = {
   metro: 'Metro F1',
   executive: 'Executive V1',
@@ -134,12 +138,16 @@ function clock() {
     h = d.getHours()
   return pad(db.settings.format === '12' ? h % 12 || 12 : h) + ':' + pad(d.getMinutes())
 }
-function scheduled(x, d) {
+function scheduled(x, d, ix) {
   if (x.removed || d < x.date || x.skipped?.includes(d)) return false
-  let ix = weekday(d)
+  if (x.kind === 'task' && x.repeat === 'none') return d === x.date
+  ix ??= weekday(d)
   if (x.kind === 'habit') {
-    let rule = x.rules.filter((r) => r.from <= d).at(-1)
-    return Boolean(rule && !rule.paused && rule.days.includes(ix))
+    for (let i = x.rules.length - 1; i >= 0; i--) {
+      const rule = x.rules[i]
+      if (rule.from <= d) return !rule.paused && rule.days.includes(ix)
+    }
+    return false
   }
   if (x.repeat === 'week') return ix === weekday(x.date)
   if (x.repeat === 'work') return ix < 5
@@ -156,6 +164,41 @@ const mark = (x, d) => db.marks[keyFor(x, d)]
 const done = (x, d) => !!mark(x, d)?.done
 const plan = (d, kind) =>
   db.items.filter((x) => (!kind || x.kind === kind) && (scheduled(x, d) || mark(x, d)))
+// One-off tasks occupy their own date and any historical marks, never a full
+// date-by-task matrix. Preserve item order, skipped dates and removed history.
+function planRange(start, end, kind) {
+  const days = new Map(), single = new Map()
+  for (const d of dates(start, end)) days.set(d, [])
+  for (const x of db.items) {
+    if (kind && x.kind !== kind) continue
+    if (x.kind === 'task' && x.repeat === 'none') {
+      single.set(x.id, x)
+      if (days.has(x.date) && (scheduled(x, x.date) || mark(x, x.date))) days.get(x.date).push(x)
+      continue
+    }
+    let ix = weekday(start)
+    for (const [d, list] of days) {
+      if (scheduled(x, d, ix) || mark(x, d)) list.push(x)
+      ix = (ix + 1) % 7
+    }
+  }
+  if (single.size) {
+    const extra = new Set()
+    for (const m of Object.values(db.marks)) {
+      if (m.date < start || m.date > end) continue
+      const x = single.get(m.id)
+      if (x && m.date !== x.date) {
+        days.get(m.date).push(x)
+        extra.add(m.date)
+      }
+    }
+    if (extra.size) {
+      const order = new Map(db.items.map((x, i) => [x, i]))
+      for (const d of extra) days.get(d).sort((a, b) => order.get(a) - order.get(b))
+    }
+  }
+  return days
+}
 // Only today's schedule counts. History, overdue items and paused routines stay separate.
 const todayPlan = (d, kind) => db.items.filter((x) => (!kind || x.kind === kind) && scheduled(x, d))
 function coverInfo() {
@@ -187,10 +230,14 @@ function streak(x) {
     hits = 0,
     total = 0,
     t = today()
+  let ix = weekday(x.date)
   for (let d of dates(x.date, t)) {
-    if (!scheduled(x, d) && !mark(x, d)) continue
+    const m = mark(x, d)
+    const inPlan = m || scheduled(x, d, ix)
+    ix = (ix + 1) % 7
+    if (!inPlan) continue
     total++
-    if (done(x, d)) {
+    if (m?.done) {
       hits++
       current++
       best = Math.max(best, current)
@@ -412,16 +459,19 @@ const Store = (() => {
     }
     return new Promise((resolve, reject) => {
       const tx = connection.transaction('snapshots', 'readwrite'),
-        os = tx.objectStore('snapshots'),
-        req = os.get(key)
+        os = tx.objectStore('snapshots')
       let conflict = false
-      req.onsuccess = () => {
-        if (key === 'active' && (req.result?.revision || 0) !== version) {
-          conflict = true
-          tx.abort()
-          return
+      if (key !== 'active') os.put(data, key)
+      else {
+        const req = os.get(key)
+        req.onsuccess = () => {
+          if ((req.result?.revision || 0) !== version) {
+            conflict = true
+            tx.abort()
+            return
+          }
+          os.put(data, key)
         }
-        os.put(data, key)
       }
       tx.oncomplete = resolve
       tx.onabort = () =>
@@ -434,10 +484,10 @@ const Store = (() => {
         )
     })
   }
-  function save(action, key = 'active') {
+  function save(action, key = 'active', snapshot = structuredClone) {
     if (!pending++) window.addEventListener('beforeunload', leaving)
     const operation = busy.then(async () => {
-      let before = structuredClone(db)
+      const before = action || key === 'active' ? snapshot(db) : db
       try {
         let result = action?.()
         if (key === 'active') db.revision = version + 1
@@ -456,10 +506,19 @@ const Store = (() => {
       })
     return operation
   }
+  // Mark changes replace one entry and append ledger/SMS rows. Existing rows are immutable.
+  // Keep the same revision check and transaction while avoiding a clone of unrelated text.
+  function saveMark(x, d, value) {
+    return save(() => record(x, d, value), 'active', data => ({
+      ...data, marks: { ...data.marks }, ledger: data.ledger.slice(),
+      ...(data.smsUnread ? { smsUnread: data.smsUnread.slice() } : {}),
+    }))
+  }
   return {
     open,
     read,
     save,
+    saveMark,
     flush: () => busy,
     get local() {
       return local
