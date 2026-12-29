@@ -1,6 +1,6 @@
 'use strict'
 const prefix = 'mercer-' + self.registration.scope + '-'
-const cacheName = prefix + '2.8'
+const cacheName = prefix + '2.9'
 const core = [
   './',
   './index.html',

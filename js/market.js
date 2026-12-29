@@ -315,7 +315,7 @@ const Market = (() => {
       ${a.length > 1 ? link('Договоров к продлению · ' + a.length + '<em>›</em>', 'go:contracts', 'alarm') : a.map((c) => link(esc(D.byId.get(c.ref).name) + ' · ' + alertText(c), 'offer:' + c.ref, 'alarm')).join('')}
       ${section('Личный кабинет')}
       ${row('Моё имущество', b.owned.size, 'estate') + row('Мои договоры', b.active.size, 'contracts') + row('Паспорт путешествий', 'Стран · ' + Passport.count(b), 'passport') + row('Избранное', favorites().length, 'stars') + row('Сообщения', ops.length, 'mMail')}
-      <div class="finePrint">Prestige Edition · ${D.items.length} предложений · Цены в виртуальных долларах США. Реальных платежей нет.</div>`,
+      <div class="finePrint">City Edition · ${D.items.length} предложений · Цены в виртуальных долларах США. Реальных платежей нет.</div>`,
       'Купить',
       'catalog:buy',
     )
@@ -385,7 +385,7 @@ const Market = (() => {
     const carTab = h.group === 0 && !r
     if (carTab && !h.premium) xs = xs.filter((x) => Boolean(x.year) === Boolean(h.used))
     const order = { low: 'Сначала дешевле', high: 'Сначала дороже' }
-    const edition = (x) => x.priceNote ? 2 : x.goodLife ? 1 : 0
+    const edition = (x) => x.city ? 3 : x.priceNote ? 2 : x.goodLife ? 1 : 0
     if (xs.some(edition)) order.latest = 'Сначала новинки'
     xs.sort((a, b) =>
       (h.sort === 'latest' && edition(b) - edition(a)) ||
@@ -440,7 +440,10 @@ const Market = (() => {
     const source = MarketPhotos.prices[x.number]
     const historical = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noreferrer">${label}</a>`
     let reason = 'Оценочная стоимость в долларах середины 2000-х.'
-    if (x.priceNote) {
+    if (x.city) {
+      reason = x.estimate ? 'Оценка в ценах 2005 года. ' : ''
+      if (source) reason += historical(source, x.estimate ? 'Ценовой ориентир' : x.number === 1412 ? 'Средняя цена билета · сезон 2005/06' : 'Цена в 2005 году')
+    } else if (x.priceNote) {
       reason = (x.estimate ? 'Оценка в ценах 2005 года. ' : '') + historical(source, esc(x.priceNote))
       if (x.priceNote.includes('€'))
         reason += ' · ' + historical('https://fred.stlouisfed.org/data/AEXUSEU', 'Средний курс 2005 г. · $1,2449 за евро')
