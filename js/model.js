@@ -240,6 +240,30 @@ function logOperation(entry) {
 function post(type, amount, title, ref, d = today()) {
   logOperation({ type, amount, title, ref, id: uid(), date: d, time: new Date().toISOString() })
 }
+// Immutable first pay scale. Persist the three indices alongside the quoted base.
+const PayScale = (() => {
+  const sizes = [
+    ['Минимальный · до 5 мин', 300],
+    ['Небольшой · 5–15 мин', 500],
+    ['Умеренный · 15–30 мин', 1000],
+    ['Средний · 30–45 мин', 1500],
+    ['Значительный · 45–60 мин', 2000],
+    ['Большой · 1–2 ч', 3500],
+    ['Крупный · 2–4 ч', 6000],
+    ['Полный день · 4–8 ч', 10000],
+  ]
+  const effort = [['Лёгкая', 75], ['Обычная', 100], ['Повышенная', 125], ['Высокая', 150]]
+  const importance = [['Низкая', 90], ['Обычная', 100], ['Высокая', 110], ['Критическая', 120]]
+  const bands = [sizes, effort, importance]
+  function base(plan) {
+    if (!Array.isArray(plan) || plan.length !== 3 ||
+        !bands.every((list, i) => Number.isInteger(plan[i]) && plan[i] >= 0 && plan[i] < list.length))
+      throw Error('Проверьте параметры оплаты')
+    const [v, e, p] = plan
+    return Math.round((sizes[v][1] * effort[e][1] * importance[p][1]) / 10000)
+  }
+  return { sizes, effort, importance, base }
+})()
 // Always calculate from base cents. A repeat after undo retains its original rate.
 const payCents = (base, rate10) => Math.round((base * rate10) / 10)
 const rateLabel = (rate10) => '×' + String(rate10 / 10).replace('.', ',')

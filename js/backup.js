@@ -68,6 +68,7 @@ function validate(data) {
       ['short', 'numeric'].includes(settings.date) &&
       [settings.mechanics, settings.volume, settings.signals].every((v) => int(v) && v >= 0 && v <= 100),
   )
+  if (settings.payMode !== undefined) check(['auto','manual'].includes(settings.payMode))
   if (settings.wakeMode !== undefined) check(['daily', 'startup'].includes(settings.wakeMode))
   if (settings.interfaces !== undefined)
     check(
@@ -98,6 +99,7 @@ function validate(data) {
         has(repeats, x.repeat) &&
         days(x.days),
     )
+    if (x.payPlan !== undefined) check(x.price === PayScale.base(x.payPlan))
     check(!('skipped' in x) || (arr(x.skipped) && x.skipped.every(validDay)))
     check(['habit', 'task'].includes(x.kind))
     items.set(x.id, x)
@@ -381,7 +383,7 @@ function settingsView(h) {
         .map(([id, v]) => (id === 'sms' ? Inbox.button() : act(v + '  ›', 'go:' + id)))
         .join(
           '',
-        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.9 · City Edition · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
+        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 3.0 · Executive Edition · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
       'Профиль',
       'go:profile',
     )
@@ -398,6 +400,11 @@ function settingsView(h) {
       input('Фамилия', 'last', s.last, 'text', 'maxlength="32"') +
       select('Время', 'format', { 12: '12 часов', 24: '24 часа' }, s.format) +
       select('Дата', 'date', { short: 'День недели и месяц', numeric: 'ДД.ММ.ГГГГ' }, s.date) +
+      select('Система оплаты труда', 'payMode', {
+        auto: 'Корпоративная · расчёт',
+        manual: 'Свободная · ручной ввод',
+      }, s.payMode || 'auto') +
+      '<small>Для задач и привычек. Смена режима сохраняет прежние суммы и выплаты.</small>' +
       select(
         'Условия повышения',
         'difficulty',

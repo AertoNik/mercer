@@ -315,7 +315,7 @@ const Market = (() => {
       ${a.length > 1 ? link('Договоров к продлению · ' + a.length + '<em>›</em>', 'go:contracts', 'alarm') : a.map((c) => link(esc(D.byId.get(c.ref).name) + ' · ' + alertText(c), 'offer:' + c.ref, 'alarm')).join('')}
       ${section('Личный кабинет')}
       ${row('Моё имущество', b.owned.size, 'estate') + row('Мои договоры', b.active.size, 'contracts') + row('Паспорт путешествий', 'Стран · ' + Passport.count(b), 'passport') + row('Избранное', favorites().length, 'stars') + row('Сообщения', ops.length, 'mMail')}
-      <div class="finePrint">City Edition · ${D.items.length} предложений · Цены в виртуальных долларах США. Реальных платежей нет.</div>`,
+      <div class="finePrint">Executive Edition · ${D.items.length} предложений · Цены в виртуальных долларах США. Реальных платежей нет.</div>`,
       'Купить',
       'catalog:buy',
     )

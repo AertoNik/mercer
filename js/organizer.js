@@ -136,6 +136,40 @@ function updatePayPreview(el) {
   if (label)
     label.textContent = el.value && el.validity.valid ? payPreview(cents(el.value), +label.dataset.pay) : ''
 }
+function payFields(x, rate) {
+  const [volume, effort, importance] = x.payPlan || [x.id ? 'keep' : 2, 1, 1]
+  const opts = (list, size = false) => new Map(list.map(([name, value], i) => [
+    String(i), name + ' · ' + (size ? money(value) : '×' + String(value / 100).replace('.', ',')),
+  ]))
+  const sizes = opts(PayScale.sizes, true)
+  if (volume === 'keep') sizes.set('keep', 'Оставить прежнюю · ' + money(x.price))
+  return `<section class="payScale">
+    <div class="payHead"><b>MERCER</b> PAYROLL <span>Ставка ${rateLabel(rate)}</span></div>
+    ${select('Объём', 'volumeBand', sizes, volume)}
+    <div class="payPair">${select('Сложность', 'effort', opts(PayScale.effort), effort)}
+    ${select('Важность', 'importance', opts(PayScale.importance), importance)}</div>
+    <div class="payQuote" data-pay="${rate}" aria-live="polite"></div>
+    <small class="payHint"></small></section>`
+}
+function payPlanFrom(f) {
+  const keys = ['volumeBand', 'effort', 'importance']
+  if (keys.some(k => !f.has(k) || f.get(k) === '')) throw Error('Укажите параметры оплаты')
+  return keys.map(k => Number(f.get(k)))
+}
+function quotePay(form) {
+  const panel = form.querySelector('.payScale')
+  if (!panel) return
+  const label = panel.querySelector('[data-pay]')
+  const keep = form.elements.volumeBand.value === 'keep'
+  panel.querySelector('.payPair').hidden = keep
+  const base = keep ? byId(db.items, here().item).price : PayScale.base(payPlanFrom(new FormData(form)))
+  label.innerHTML = '<span>База ' + money(base) + '</span><strong>К выплате ' + money(payCents(base, +label.dataset.pay)) + '</strong>'
+  panel.querySelector('.payHint').textContent = keep
+    ? 'Чтобы перейти на расчёт, выберите объём работы.'
+    : form.elements.unit
+      ? 'Оцените усилия за день. Минуты — ориентир, цель учитывается отдельно.'
+      : 'Оцените всю задачу целиком. Время указано для ориентира.'
+}
 function editView(h) {
   const { rate } = payroll()
   const x = byId(db.items, h.item) || {
@@ -153,14 +187,14 @@ function editView(h) {
   let common =
     input('Название', 'name', x.name, 'text', 'required maxlength="180" autocomplete="off"') +
     fieldDate('date', x.date, habit ? 'Дата начала' : 'Дата', locked ? 'readonly' : '') +
-    input(
+    (db.settings.payMode !== 'manual' ? payFields(x, rate) : input(
       'Базовая награда · виртуальные $',
       'price',
       x.price / 100,
       'number',
       'required step="0.01" min="0" max="10000000" inputmode="decimal"',
     ) +
-    `<small data-pay="${rate}">${payPreview(x.price, rate)}</small><div class="strip">${[25, 50, 100, 150, 250, 500].map((n) => act('$' + n, 'price:' + n, '', 'title="' + { 25: 'Минимальная', 50: 'Простая', 100: 'Обычная', 150: 'Средняя', 250: 'Сложная', 500: 'Очень сложная' }[n] + '"')).join('')}</div>`
+    `<small data-pay="${rate}">${payPreview(x.price, rate)}</small><div class="strip">${[25, 50, 100, 150, 250, 500].map((n) => act('$' + n, 'price:' + n, '', 'title="' + { 25: 'Минимальная', 50: 'Простая', 100: 'Обычная', 150: 'Средняя', 250: 'Сложная', 500: 'Очень сложная' }[n] + '"')).join('')}</div>`)
   if (locked)
     common += `<small>Прошлые выплаты сохраняются. При повторной отметке за тот же день действует прежняя ставка.${habit ? '' : ' Для переноса задачи отмените выполнение.'}</small>`
   const category =
@@ -173,7 +207,7 @@ function editView(h) {
       select('Режим', 'unit', units, x.unit) +
       input('Цель', 'goal', x.goal, 'number', 'step="any" min="0.001" max="100000000" required') +
       `<details><summary>Категория, описание и единица</summary>${area('Описание', 'description', x.description)}${input('Своя единица', 'custom', x.custom)}${category}</details>`
-    : `<details ${x.repeat && x.repeat !== 'none' ? 'open' : ''}><summary>Описание, время и повтор</summary>${area('Описание', 'description', x.description)}${input('Время', 'time', x.time, 'time')}${category}${select('Приоритет', 'priority', { normal: 'Обычный', high: 'Высокий', low: 'Низкий' }, x.priority)}${select('Повторение', 'repeat', repeats, x.repeat)}<div id="customDays" ${x.repeat === 'custom' ? '' : 'hidden'}>${dayPicker}</div></details>`
+    : `<details ${x.repeat && x.repeat !== 'none' ? 'open' : ''}><summary>Описание, время и повтор</summary>${area('Описание', 'description', x.description)}${input('Время', 'time', x.time, 'time')}${category}${select('Приоритет в списке', 'priority', { normal: 'Обычный', high: 'Высокий', low: 'Низкий' }, x.priority)}${select('Повторение', 'repeat', repeats, x.repeat)}<div id="customDays" ${x.repeat === 'custom' ? '' : 'hidden'}>${dayPicker}</div></details>`
   extra += HabitIcons.picker(x)
   if (h.day && x.kind === 'task' && x.repeat !== 'none' && !mark(x, h.day) && scheduled(x, h.day)) {
     extra += `<details><summary>Перенести только ${short(h.day)}</summary>${fieldDate('moveTo', shift(h.day, 1), 'Новая дата')}${act('Перенести без изменения серии', 'reschedule')}</details>`
@@ -187,6 +221,7 @@ function editView(h) {
     'Сохранить',
     'submit',
   )
+  quotePay(page.querySelector('form'))
   if (!h.item) page.querySelector('input').focus({ preventScroll: true })
 }
 function month(d, activity) {
@@ -546,12 +581,17 @@ async function organizerSubmit(form, f) {
     rep = f.get('repeat') || 'none'
   if ((habit || rep === 'custom') && !days.length) throw Error('Выберите дни недели')
   let d = f.get('date')
+  const manual = db.settings.payMode === 'manual'
+  const keep = !manual && x && !x.payPlan && f.get('volumeBand') === 'keep'
+  const plan = manual || keep ? null : payPlanFrom(f)
+  const price = manual ? cents(f.get('price')) : keep ? x.price : PayScale.base(plan)
   const data = {
     id: x?.id || uid(),
     kind,
     name: required(f),
     date: d,
-    price: cents(f.get('price')),
+    price,
+    payPlan: plan || (manual && x?.price === price ? x.payPlan : undefined),
     category: +f.get('category'),
     days,
     repeat: rep,

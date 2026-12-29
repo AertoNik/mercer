@@ -821,3 +821,40 @@ header .todayCount {
 .habitChoices input:focus-visible + span {
   outline: 2px solid #224477;
 }
+
+/* Executive Edition · compact pay slip */
+.payScale {
+  border: 1px solid #8190a1;
+  border-radius: 5px;
+  background: linear-gradient(#fafdff, #e2e8ef);
+  box-shadow: 0 1px 2px #16294129;
+  color: #213344;
+  min-width: 0;
+}
+.payHead {
+  padding: 6px 9px;
+  background: linear-gradient(#516d85, #263f58 52%, #193249 53%, #304e68);
+  color: white;
+  font: 11px Arial, sans-serif;
+  letter-spacing: .06em;
+  border-radius: 4px 4px 0 0;
+}
+.payHead b { font: bold 13px Georgia, serif; color: #ffe2a0 }
+.payHead span { float: right; letter-spacing: 0; font-size: 12px }
+.payScale > label, .payPair { margin: 7px 8px }
+.payPair:not([hidden]) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px }
+.payScale label { gap: 3px; font-size: 13px }
+.payScale select { width: 100%; padding: 4px; min-height: 38px; font-size: 14px }
+.payQuote {
+  display: flex; flex-wrap: wrap; gap: 4px; justify-content: space-between;
+  align-items: baseline; padding: 6px 8px; font-size: 13px;
+  border-block: 1px solid #afbac2; background: #fffff4;
+}
+.payQuote strong { font-size: 15px; color: #185539 }
+#page .payHint { display: block; margin: 5px 8px; color: #465967; font-size: 12px }
+@media (max-width: 405px) {
+  .payPair:not([hidden]) { display: block; margin: 0 }
+  .payScale label { display: grid; grid-template-columns: 77px minmax(0,1fr); align-items: center; margin: 5px }
+  .payScale > label { display: flex; align-items: stretch }
+  .payScale select { font-size: 13px }
+}

@@ -257,6 +257,12 @@ page.oninput = (e) => {
   if (e.target.name === 'repeat') $('#customDays').hidden = e.target.value !== 'custom'
 }
 page.onchange = (e) => {
+  if (here().id === 'edit' && e.target.name === 'iconSet') {
+    for (const grid of page.querySelectorAll('.habitChoices[data-set]'))
+      grid.hidden = grid.dataset.set !== e.target.value
+    return
+  }
+  if (here().id === 'edit' && e.target.closest('.payScale')) return quotePay(e.target.form)
   if (e.target.name === 'smsSender') {
     Object.assign(here(), { sender: e.target.value, index: 0, scroll: 0 })
     render()
