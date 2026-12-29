@@ -2,6 +2,7 @@
 // The catalogue is a view of the existing purchases. Old boolean selections stay valid.
 const Catalog = (() => {
   const finishes = {
+    metro: ['#102c53', '#29618b', '#ffdb91', 'Синий пластик · раскладушка'],
     executive: ['#102338', '#325878', '#bde6ff', 'Серебро · раскладушка'],
     compact: ['#0d2824', '#3c6858', '#cbf5b9', 'Перламутр · раскладушка'],
     onyx: ['#140e12', '#603038', '#ff958d', 'Чёрная сталь · слайдер'],

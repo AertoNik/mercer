@@ -30,6 +30,7 @@ function money(n) {
 const cents = (n) => Math.round(Number(n) * 100)
 const short = (d) => date(d).toLocaleDateString('ru', { day: 'numeric', month: 'short' })
 const phoneNames = {
+  metro: 'Metro F1',
   executive: 'Executive V1',
   onyx: 'Onyx S2',
   prestige: 'Prestige 750',
@@ -52,8 +53,9 @@ const ranks = [
   ['Chief Executive Officer', 'Генеральный директор', 480000, 1100, 100, 25000],
 ]
 const goods = {
-  executive: ['Телефоны', phoneNames.executive, 0],
+  metro: ['Телефоны', phoneNames.metro, 0],
   compact: ['Телефоны', phoneNames.compact, 129],
+  executive: ['Телефоны', phoneNames.executive, 169],
   onyx: ['Телефоны', phoneNames.onyx, 219],
   titanium: ['Телефоны', phoneNames.titanium, 299],
   prestige: ['Телефоны', phoneNames.prestige, 349],
@@ -87,7 +89,7 @@ const defaultSettings = {
   last: '',
   format: '24',
   date: 'short',
-  phone: 'executive',
+  phone: 'metro',
   auto: true,
   intro: false,
   reduce: false,
@@ -111,6 +113,7 @@ function empty() {
     version: 1,
     revision: 0,
     created: today(),
+    starter: 'metro',
     settings: { ...defaultSettings },
     items: [],
     notes: [],
@@ -310,7 +313,9 @@ function record(x, d, value) {
   else delete db.marks[k]
   return completed ? promote() : ''
 }
-const owns = (id, s = db) => id === 'executive' || s.ledger.some((l) => l.type === 'purchase' && l.ref === id)
+// All pre-2.7 profiles include V1, even when their selected handset is another model.
+const bundled = (id, s) => id === 'metro' || (id === 'executive' && s.starter === undefined)
+const owns = (id, s = db) => bundled(id, s) || s.ledger.some((l) => l.type === 'purchase' && l.ref === id)
 function buy(id, personal = false) {
   let reward = personal && db.rewards.find((r) => r.id === id)
   if (!reward && (!Object.hasOwn(goods, id) || owns(id))) throw Error('Этот товар уже куплен')

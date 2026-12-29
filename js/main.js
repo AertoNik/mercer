@@ -231,7 +231,7 @@ $('#work').onclick = (e) => {
   if (!btn) return
   Sound.unlock()
   const key = btn.dataset.a
-  if (!['back', 'tick', 'leaf', 'close'].includes((key === 'center' ? footerAction : key).split(':')[0]))
+  if (!['back', 'tick', 'leaf', 'folder', 'close'].includes((key === 'center' ? footerAction : key).split(':')[0]))
     Sound.play('confirm')
   if (key === 'center' && footerAction === 'submit') return page.querySelector('form').requestSubmit()
   run(() => dispatch(key))
@@ -392,7 +392,7 @@ async function boot() {
           return
         }
         if (
-          ['task', 'habit', 'home', 'bank', 'stats', 'calendar', 'sms', 'settings'].includes(here().id) ||
+          ['task', 'habit', 'home', 'bank', 'stats', 'calendar', 'sms', 'settings', 'personnel'].includes(here().id) ||
           Market.isPage(here())
         )
           refresh()

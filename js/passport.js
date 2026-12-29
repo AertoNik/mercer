@@ -113,6 +113,62 @@ const Passport = (() => {
     return `<div class="ppDetail">${seal(m)}<strong>${x.name}</strong><span>${x.trip.country} · ${kind(m)} · ${fmt(m.d)}</span>
     <span>Бронь № ${esc(m.t.id.slice(0, 6).toUpperCase())}</span>${fmt(m.t.departure)} — ${fmt(m.t.until)}</div>`
   }
+  // A round trip has two coupons. The return coupon stays available until the return stamp.
+  const hotel = t => t.item.number === 254
+  function stub(plans, now) {
+    if (!plans.length) return ''
+    const t = plans[0]
+    const label = hotel(t) ? 'Ваучер' : 'Авиабилет'
+    return act(`<span>${label}${plans.length > 1 ? ' +' + (plans.length - 1) : ''}</span>
+      <b>${esc(t.item.name)} · ${now >= t.departure ? 'до ' + fmt(t.until) : fmt(t.departure)}</b><i>›</i>`,
+      'leaf:ticket', 'ppStub')
+  }
+  function ticket(h, plans, index, now) {
+    const t = plans[index], { item: x } = t, { port, country } = x.trip
+    const voucher = hotel(t)
+    const booking = esc(t.id.slice(0, 6).toUpperCase())
+    const coupon = (inbound) => {
+      const route = inbound ? port + ' → JFK' : 'JFK → ' + port
+      const seed = serial(t.id + (inbound ? 'B' : 'A'))
+      const seat = (9 + seed % 26) + 'ABCDEF'[Math.floor(seed / 26) % 6]
+      const flight = 'MC ' + (100 + x.number * 2 % 800 + Number(inbound))
+      const used = !inbound && now >= t.departure
+      return `<div class="ppLeg"><div><small>${inbound ? 'Возвращение' : 'Вылет'}</small>
+        <strong>${route}</strong></div><div><small>Рейс / место</small><b>${flight} · ${seat}</b></div>
+        <div class="ppWhen">${fmt(inbound ? t.until : t.departure)}</div>
+        ${used ? '<span class="ppUsed">ИСПОЛЬЗОВАН</span>' : '<span class="ppOK">OK</span>'}</div>`
+    }
+    const stay = `<div class="ppLeg"><div><small>Заезд</small><b>${fmt(t.departure)}</b></div>
+      <div><small>Выезд</small><b>${fmt(t.until)}</b></div></div>
+      <div class="ppLeg"><b>Отель · ${x.trip.nights} ночи</b><span>Без перелёта</span></div>`
+    const seq = serial(t.id).toString().padStart(10, '0')
+    const bars = repeat(60, i => {
+      const n = Number(seq[i % 10])
+      return `<rect x="${i * 5}" width="${1 + (n + i) % 4}" height="28"/>`
+    })
+    const label = voucher ? 'Ваучер' : 'Авиабилет'
+    layout(label, `<div class="ppDesk ppWallet"><article class="ppTicket">
+      <div class="ppCompany"><b>MERCER</b> ${voucher ? 'TRAVEL' : 'AIR'}<span>${voucher ? 'HOTEL VOUCHER' : 'PASSENGER TICKET'}</span></div>
+      <div class="ppItin">
+        <div class="ppHolder"><small>${voucher ? 'Гость' : 'Пассажир'}</small><small>Бронь № ${booking}</small></div>
+        <strong class="ppPassenger">${esc(person())}</strong>
+        <div class="ppCity">${esc(x.name)} · ${esc(country)}</div>
+        ${voucher ? stay : coupon(false) + coupon(true)}
+      </div>
+      <div class="ppCoupon"><div><small>Купон ${voucher ? 'гостя' : 'пассажира'}</small>
+        <b>${booking} / ${voucher ? 'HTL' : port}</b></div>
+        <svg aria-hidden="true" viewBox="0 0 300 28" preserveAspectRatio="none">${bars}</svg></div>
+      </article>
+      <div class="ppNav">
+        ${index > 0 ? act('‹','leaf:prev','ppKey','aria-label="Предыдущая бронь"') : ''}
+        ${act('К паспорту', 'back', 'ppKey')}
+        ${index + 1 < plans.length ? act('›','leaf:next','ppKey','aria-label="Следующая бронь"') : ''}
+      </div>
+      <span class="ppExpiry">После возвращения ${fmt(t.until)} в паспорте останутся штампы поездки.</span></div>`,
+      'К паспорту', 'back', (index + 1) + ' / ' + plans.length)
+    h.prev = plans[index - 1]?.id
+    h.next = plans[index + 1]?.id
+  }
   function view(h) {
     const b = MarketBook.read(),
       now = today(),
@@ -124,8 +180,16 @@ const Passport = (() => {
       else plans.push(t)
     }
     marks.sort((a, b) => a.d.localeCompare(b.d))
-    const last = (h.last = Math.max(2, 1 + Math.ceil(marks.length / 4))),
-      at = (h.at = Math.min(h.at || 0, last)),
+    const last = (h.last = Math.max(2, 1 + Math.ceil(marks.length / 4)))
+    if (h.ticket) {
+      const index = plans.findIndex(t => t.id === h.ticket)
+      if (index >= 0) return ticket(h, plans, index, now)
+      // Midnight can pass with the coupon open. Show its completed passport page.
+      h.at = 2 + Math.floor(Math.max(0, marks.findIndex(m => m.t.id === h.ticket && m.exit)) / 4)
+      delete h.ticket
+    }
+    h.firstTicket = plans[0]?.id
+    const at = (h.at = Math.min(h.at || 0, last)),
       m = marks[h.mark]
     const content = m ? detail(m) : at === 1 ? identity(b) : stamps(marks, (at - 2) * 4)
     const leaf =
@@ -136,15 +200,9 @@ const Passport = (() => {
     const action = m ? 'return' : at === last ? 'close' : 'next'
     const label = m ? 'К штампам' : at === 0 ? 'Открыть' : at === last ? 'Закрыть' : 'Далее'
     const key = (text, a, alt) => act(text, 'leaf:' + a, 'ppKey', `aria-label="${alt}"`)
-    const itinerary = plans
-      .map(
-        (t) =>
-          `<div><b>${t.item.name} · ${t.item.trip.port}</b><br>${fmt(t.departure)} — ${fmt(t.until)}</div>`,
-      )
-      .join('')
     layout(
       'Паспорт',
-      `<div class="ppDesk">
+      `<div class="ppDesk${plans.length ? ' ppBooked' : ''}">
       <div class="ppBook">${leaf}</div>
       <div class="ppNav">${
         m || !at
@@ -153,18 +211,13 @@ const Passport = (() => {
             key('Закрыть', 'close', 'Закрыть паспорт') +
             (at < last ? key('›', 'next', 'Следующая страница') : key('«', 'first', 'К первой странице'))
       }</div>
-      ${plans.length ? `<details class="ppPlans" ${h.plansOpen ? 'open' : ''}><summary>${plans[0].item.name} · ${plans[0].departure <= now ? 'до ' + fmt(plans[0].until) : 'с ' + fmt(plans[0].departure)}${plans.length > 1 ? ' (+' + (plans.length - 1) + ')' : ''}</summary>${itinerary}</details>` : ''}
+      ${stub(plans, now)}
       </div>`,
       label,
       'leaf:' + action,
       at ? `${at} / ${last}` : 'World Edition',
     )
     const book = page.querySelector('.ppBook')
-    const plansList = page.querySelector('.ppPlans')
-    if (plansList)
-      plansList.ontoggle = () => {
-        if (plansList.isConnected) h.plansOpen = plansList.open
-      }
     let press
     book.onpointerdown = (e) => {
       if (e.isPrimary) press = [e.clientX, e.clientY]
@@ -187,6 +240,19 @@ const Passport = (() => {
   function turn(dir) {
     const h = here()
     if (h.id !== 'passport') return
+    if (dir === 'ticket' && h.firstTicket) {
+      Sound.play('paper')
+      return go('passport', { ticket: h.firstTicket })
+    }
+    if (h.ticket) {
+      if ((dir === 'prev' || dir === 'next') && h[dir]) {
+        h.ticket = h[dir]
+        h.scroll = 0
+        Sound.play('paper')
+        render()
+      }
+      return
+    }
     const book = page.querySelector('.ppBook')
     const active = turns.get(book)
     if (dir.startsWith('mark') || h.mark !== undefined) {

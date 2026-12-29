@@ -519,7 +519,7 @@ const Market = (() => {
         ${split(x.number === 254 ? 'Заезд' : 'Вылет', stamp(departure))}${split('Возвращение', stamp(until))}
         <small>${departure > today() ? 'После предыдущей поездки. ' : ''}Цена за одного в двухместном номере. Подтверждение придёт в SMS.</small></div>
         ${button('Забронировать · ' + money(x.price), 'deal:service')}
-        ${link('Паспорт путешествий <em>›</em>', 'go:passport')}`
+        ${link('Паспорт и документы <em>›</em>', 'go:passport')}`
       }
       return `<div class="wpService"><b>Разовая услуга</b>
         <small>После оплаты придёт SMS. Услуга не добавляется в имущество.</small></div>
@@ -639,7 +639,7 @@ const Market = (() => {
     if (l.type === 'landed')
       return `${l.title} · ${stamp(l.date)}. С возвращением в Нью-Йорк! Паспорт обновлён.`
     if (l.type === 'service' && x.trip && l.departure)
-      return `Бронь № ${number(l)}. ${l.title} (${x.trip.port}), ${stamp(l.departure)} — ${stamp(l.until)}. Списано ${money(-l.amount)}.`
+      return `Бронь № ${number(l)}. ${l.title} (${x.trip.port}), ${stamp(l.departure)} — ${stamp(l.until)}. Списано ${money(-l.amount)}. ${x.number === 254 ? 'Ваучер' : 'Билет'} до возвращения в разделе «Паспорт путешествий».`
     if (l.type === 'service' && x.group === 6)
       return 'Бронь № ' + number(l) + ' подтверждена. ' + l.title + '. Списано ' + money(-l.amount) + '.'
     const operation = {

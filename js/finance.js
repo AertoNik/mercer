@@ -21,18 +21,112 @@ function bank() {
     'go:market',
   )
 }
-function progress() {
-  let { level, count, salary } = totals(),
+function progress(values = totals()) {
+  let { level, count, salary } = values,
     next = ranks[level + 1]
   if (!next) return title('Достигнута высшая должность')
   let [amount, days] = threshold(level + 1)
   return `<b>До повышения · ${next[1]}</b><progress max="${amount}" value="${salary}"></progress><small>${money(salary)} из ${money(amount)}</small><progress max="${days}" value="${count}"></progress><small>${count} из ${days} активных дней</small>`
 }
+// A personnel file is derived only when opened. Today's unfinished plan is not a missed day.
+function personnel(h) {
+  const now = today(), end = shift(now, -1)
+  const tenure = Math.max(1, 1 + Math.round((date(now) - date(db.created)) / 86400000))
+  const promotions = db.ledger.filter(l => l.type === 'promotion')
+  const level = promotions.length
+  const last = promotions.at(-1)
+  const active = new Set()
+  let all = 0
+  for (const m of Object.values(db.marks)) {
+    if (!m.done) continue
+    all++
+    active.add(m.date)
+  }
+  const count = active.size
+  const fmt = d => d.split('-').reverse().join('.')
+  const start = shift(now, -30)
+  let assignments = 0, hits = 0, days = 0, complete = 0
+  for (const d of dates(start, end)) {
+    const work = plan(d)
+    if (!work.length) continue
+    const n = work.filter(x => done(x, d)).length
+    assignments += work.length
+    hits += n
+    days++
+    if (n === work.length) complete++
+  }
+  const rate = assignments ? Math.round(hits * 100 / assignments) + '%' : '—'
+  const row = (text, value) => `<div class="hrLine"><span>${text}</span><b>${value}</b></div>`
+  const number = 'HR-' + db.created.replaceAll('-', '').slice(2)
+  const name = esc(person())
+  const label = h.open ? 'Закрыть' : 'Открыть'
+  const index = pad(level + 1)
+  const bars = Array.from(number.slice(3), (n, i) =>
+    `<rect x="${i * 20}" width="2" height="22"/><rect x="${i * 20 + 4}" width="${1 + n % 5}" height="22"/><rect x="${i * 20 + 11}" width="${1 + n % 4}" height="22"/><rect x="${i * 20 + 17}" width="1" height="22"/>`
+  ).join('')
+  layout('Личное дело', `<div class="hrDesk">
+    <div class="hrFile${h.open ? ' hrOpen' : ''}">
+      <div class="hrTabs"><b>HR　/　${index}</b><span>MERCER　•　NEW YORK</span></div>
+      <div class="hrBinder">
+      <article class="hrPage" id="hrSheet" ${h.open ? '' : 'inert'}>
+      <div class="hrTop"><b>MERCER</b><span>HUMAN RESOURCES<br>FORM 05-A　/　${number}</span></div>
+      <div class="hrSection"><i>01</i>Сведения о сотруднике</div>
+      <div class="hrName">${name}</div>
+      <div class="hrRank">${ranks[level][1]} · ${index} / 10</div>
+      ${row('Дата приёма', fmt(db.created))}
+      ${row('Стаж, дней', tenure)}
+      ${row('Активных дней', count)}
+      ${row('Выполнено за всё время', all)}
+      ${row('Последнее повышение', last ? fmt(last.date) : '—')}
+      <div class="hrSection"><i>02</i>Дисциплина · 30 дней</div>
+      <div class="hrRange">${fmt(start)} — ${fmt(end)}</div>
+      ${row('Выполнение плана', rate)}
+      ${row('Задачи и привычки', assignments ? hits + ' из ' + assignments : '—')}
+      ${row('Дни с полным планом', days ? complete + ' из ' + days : '—')}
+      <p>${days ? 'Учитываются завершённые дни с планом. Сегодняшние результаты войдут в отчёт завтра.' : 'За этот период нет плана. Первая оценка появится после дня с задачами или привычками.'}</p>
+      <div class="hrSign"><span>ОТДЕЛ КАДРОВ<br>${fmt(now)}</span>
+        <svg viewBox="0 0 120 40" aria-hidden="true"><path d="M2 27Q31 -1 24 8L6 36Q35 -3 37 5L22 34Q64 -18 34 28C28 38 47 26 51 18Q52 13 44 25Q42 35 57 19L54 26Q70 10 65 21T79 17Q60 33 86 20L82 25Q103 8 81 29M17 35L116 20M49 38L99 26"/></svg>
+        <b>ПРОВЕРЕНО</b></div>
+      <div class="hrFoot">PERSONNEL FILE<span>1 / 1</span></div>
+      </article>
+      <button type="button" class="hrCover" data-a="folder" aria-label="Открыть личное дело" aria-controls="hrSheet" ${h.open ? 'inert' : ''}>
+        <span class="hrClip" aria-hidden="true"></span>
+        <span class="hrConf">CONFIDENTIAL</span>
+        <span class="hrLabel">
+          <span class="hrBrand">MERCER<span>CORPORATION</span></span>
+          <span class="hrDoc">ЛИЧНОЕ ДЕЛО</span>
+          <span class="hrSubtitle">PERSONNEL FILE</span>
+          <b>${name}</b>
+          <span class="hrCodes"><span>${number}<br>${fmt(db.created)}</span><svg viewBox="0 0 120 22" aria-hidden="true">${bars}</svg></span>
+        </span>
+        <span class="hrBinding">HUMAN RESOURCES　/　NYC</span>
+      </button>
+      </div>
+    </div>
+    ${act(label, 'folder', 'hrToggle', 'aria-controls="hrSheet" aria-expanded="' + !!h.open + '"')}
+  </div>`, label, 'folder', number)
+}
+function togglePersonnel() {
+  const h = here()
+  if (h.id !== 'personnel') return
+  h.open = !h.open
+  const root = page.querySelector('.hrFile')
+  const button = page.querySelector('.hrToggle')
+  const cover = root.querySelector('.hrCover')
+  if (document.activeElement === cover) button.focus({ preventScroll: true })
+  root.classList.toggle('hrOpen', h.open)
+  cover.inert = h.open
+  root.querySelector('.hrPage').inert = !h.open
+  button.setAttribute('aria-expanded', String(h.open))
+  button.textContent = $('footer [data-a="center"]').textContent = h.open ? 'Закрыть' : 'Открыть'
+  page.scrollTop = 0
+  Sound.play('paper')
+}
 function career() {
   let { level, count, salary } = totals()
   layout(
     'Карьера',
-    `<div class="pad">${Market.businessCard(level)}<h3>${ranks[level][1]}</h3>${split('Ставка зарплаты', rateLabel(ranks[level][4]))}${split('Карьерный заработок', money(salary))}${split('Активные дни', count)}${progress()}${act('Письма от MERCER', 'go:letters')}<details><summary>Должности и условия</summary><small>Для повышения нужны и зарплата, и активные дни. Премии и покупки на прогресс не влияют.</small>${ranks.map((r, i) => `<div class="rankTerms">${split(r[1], rateLabel(r[4]))}<small>${i ? money(threshold(i)[0]) + ' · ' + threshold(i)[1] + ' дн. · премия ' + money(rankBonus(i)) : 'Начальная должность'}</small></div>`).join('')}</details></div>${title('Повышения')}${transactions(db.ledger.filter((l) => l.type === 'promotion'))}`,
+    `<div class="pad">${Market.businessCard(level)}<h3>${ranks[level][1]}</h3>${split('Ставка зарплаты', rateLabel(ranks[level][4]))}${split('Карьерный заработок', money(salary))}${split('Активные дни', count)}${progress({ level, count, salary })}${act('<span aria-hidden="true"></span>Личное дело <small>PERSONNEL FILE</small>', 'go:personnel', 'btn hrButton')}${act('Письма от MERCER', 'go:letters')}<details><summary>Должности и условия</summary><small>Для повышения нужны и зарплата, и активные дни. Премии и покупки на прогресс не влияют.</small>${ranks.map((r, i) => `<div class="rankTerms">${split(r[1], rateLabel(r[4]))}<small>${i ? money(threshold(i)[0]) + ' · ' + threshold(i)[1] + ' дн. · премия ' + money(rankBonus(i)) : 'Начальная должность'}</small></div>`).join('')}</details></div>${title('Повышения')}${transactions(db.ledger.filter((l) => l.type === 'promotion'))}`,
     'Профиль',
     'go:profile',
     pad(level + 1) + ' / 10',
@@ -243,6 +337,9 @@ function financeView(h) {
     case 'bank':
       bank()
       break
+    case 'personnel':
+      personnel(h)
+      break
     case 'career':
       career()
       break
@@ -275,6 +372,9 @@ async function financeAction(a, b, c) {
   if (await WallStreet.handle(a, b)) return true
   if (await Market.handle(a, b)) return true
   switch (a) {
+    case 'folder':
+      togglePersonnel()
+      break
     case 'addCategory': {
       const list = $('#categoryFields')
       list.insertAdjacentHTML('beforeend', categoryField(here().nextCategory++))

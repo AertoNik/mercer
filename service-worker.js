@@ -1,6 +1,6 @@
 'use strict'
 const prefix = 'mercer-' + self.registration.scope + '-'
-const cacheName = prefix + '2.6.7'
+const cacheName = prefix + '2.7.0'
 const core = [
   './',
   './index.html',
@@ -36,9 +36,11 @@ const core = [
   './assets/textures/walnut.png',
   './assets/textures/sky.svg',
   './assets/sounds/foley.js',
-  ...['executive', 'compact', 'onyx', 'titanium', 'prestige', 'revolve', 'platinum'].map(
+  ...['metro', 'executive', 'compact', 'onyx', 'titanium', 'prestige', 'revolve', 'platinum'].map(
     (id) => './assets/icons/unit-' + id + '.png',
   ),
+  './models/metro.glb',
+  './models/compact.glb',
   './models/executive.glb',
   './models/onyx.glb',
   './models/titanium.glb',

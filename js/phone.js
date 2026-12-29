@@ -137,13 +137,16 @@ const Phone = (() => {
   }
   function paint() {
     info = api.status()
-    let c = Art.cover(info, Catalog.palette(code, settings)[2])
+    let c = Art.cover(info, Catalog.palette(code, settings)[2], code === 'metro')
     fallback.querySelector('small').textContent = phoneNames[code].toUpperCase()
     document.querySelector('#standby').replaceChildren(c)
     replace(cover, c)
     if (cover) cover.material.map.flipY = false
-    if (display && anim?.type !== 'open')
-      replace(display, frontFacing() && view === 'closed' ? frontLCD(code, settings, info, c) : interior())
+    // A fold uses the live menu inside. Only a Boutique preview needs a painted menu.
+    if (display && anim?.type !== 'open') {
+      if (frontFacing() && view === 'closed') replace(display, frontLCD(code, settings, info, c))
+      else if (testing && view === 'open') replace(display, interior())
+    }
     if (view !== 'focus') queue()
   }
   let backlight = [], brushedMetal
@@ -174,7 +177,49 @@ const Phone = (() => {
       else keyFade = null
     }
     const intensity = 0.42 + (keyLevel - 0.42) * ease(clamp((current - 0.48) / 0.48))
-    for (const key of backlight) key.material.opacity = intensity
+    if (backlight[0]?.material.opacity !== intensity)
+      for (const key of backlight) key.material.opacity = intensity
+  }
+  // Bake rigid trim once, in its own parent's space. Keep controls, rails and LCDs separate.
+  function batchTrim() {
+    const trim = /^(Anchor|Barrel|Bezel|Mesh|Notch|Perforation|Mic|Catchlight|CoverSeal|Flash|Grille|Port|Lug|Switch|Aerial|Axle|Buzzer|Ridge|Cam|Groove|Rail|RailStop|Cap|Flute|Fly|Grill|Lens|Ribbon|Sleeve|Link|GoldFillet|Receiver|Inlay|Dial|Fin|Outlet|Slot|Rib)(?:[._]?\d+)?$/
+    const batches = new Map()
+    model.traverse(o => {
+      if (!o.isMesh || !o.visible || o.children.length || !trim.test(o.name) || o.material.transparent) return
+      const g = o.geometry
+      if (!g.index || !g.attributes.uv || !g.attributes.normal) return
+      const key = o.parent.id + '/' + o.material.id
+      if (!batches.has(key)) batches.set(key, [])
+      batches.get(key).push(o)
+    })
+    for (const parts of batches.values()) {
+      if (parts.length < 2) continue
+      const vertices = parts.reduce((n, o) => n + o.geometry.attributes.position.count, 0)
+      const count = parts.reduce((n, o) => n + o.geometry.index.count, 0)
+      const merged = new THREE.BufferGeometry()
+      const index = vertices < 65536 ? new Uint16Array(count) : new Uint32Array(count)
+      for (const [name, n] of [['position', 3], ['normal', 3], ['uv', 2]])
+        merged.setAttribute(name, new THREE.BufferAttribute(new Float32Array(vertices * n), n))
+      const { parent, material } = parts[0]
+      let v = 0, offset = 0
+      for (const o of parts) {
+        o.updateMatrix()
+        const g = o.geometry.clone().applyMatrix4(o.matrix)
+        for (const [name, a] of Object.entries(merged.attributes))
+          a.array.set(g.attributes[name].array, v * a.itemSize)
+        for (const i of g.index.array) index[offset++] = v + i
+        v += g.attributes.position.count
+        parent.remove(o)
+      }
+      merged.setIndex(new THREE.BufferAttribute(index, 1))
+      parent.add(new THREE.Mesh(merged, material))
+    }
+    // GLB parts are rigid. Only the hinge, chassis root, key caps and overlays move.
+    model.traverse(o => {
+      if (!o.isMesh || o.name.startsWith('Key_')) return
+      o.updateMatrix()
+      o.matrixAutoUpdate = false
+    })
   }
   function prepare() {
     backlight = []
@@ -182,7 +227,7 @@ const Phone = (() => {
     navCenter = model.getObjectByName('Nav5')
     // Each GLB carries its open stop. Older cached chassis use the original zero stop.
     slideStop = code === 'onyx' || code === 'titanium' ? pivot.position.y : 0
-    // All seven models share this 768 × 1536 texture for the lifetime of the renderer.
+    // All models share this 768 × 1536 texture for the lifetime of the renderer.
     brushedMetal ??= Art.grain()
     const hide =
       code === 'prestige'
@@ -230,7 +275,7 @@ const Phone = (() => {
         m.roughness = code === 'platinum' ? 0.195 : 0.325
       }
       if (m.name === 'Chrome' && (finish || code === 'prestige')) m.color.set(finish || '#ebcc8e')
-      if (finish && ['Gunmetal', 'Pearl', 'Amber', 'Leather', 'Ocean', 'Emerald', 'Sapphire'].includes(m.name))
+      if (finish && ['Gunmetal', 'Pearl', 'Amber', 'Leather', 'Ocean', 'Emerald', 'Sapphire', 'Denim'].includes(m.name))
         m.color.set(finish).multiplyScalar(m.name === 'Leather' ? 0.24 : 0.44)
     })
     const find = (name) => model.getObjectByName(name)
@@ -240,7 +285,20 @@ const Phone = (() => {
       badge.position.y = -7.673
     }
     cover = find('CoverLCD')
-    if (cover) cover.material = new THREE.MeshBasicMaterial()
+    if (cover) {
+      cover.material = new THREE.MeshBasicMaterial()
+      cover.renderOrder = -1
+    }
+    if (code === 'metro') {
+      label(
+        find('ModelBadge'),
+        Art.canvas(680, 240, (c) => {
+          Art.words(c, 'MERCER', 340, 68, 96, '#122f50', 'Arial', 7)
+          Art.words(c, 'METRO  F1', 340, 182, 42, '#224067', 'Arial', 7)
+        }),
+        3.32, 1.17, 0.022,
+      )
+    }
     if (code === 'compact') {
       label(
         find('ModelBadge'),
@@ -320,6 +378,7 @@ const Phone = (() => {
       0.48,
       0.054,
     ))
+    batchTrim()
     if (frontFacing()) pivot.rotation.set(-Math.PI, 0, 0, 'ZXY')
 
     paint()
@@ -499,8 +558,9 @@ const Phone = (() => {
   }
   function trackPanel(k) {
     if (!panel) {
-      // Returning from the full-size home screen needs no rebuild of its nine SVGs.
-      const reuse = !work.hidden && here().id === 'home' && work.querySelector('#page.menu .grid')
+      // Reuse the warmed keypad on first wake too. Boutique samples use spans, never buttons.
+      const reuse = here().id === 'home' && document.body.dataset.device === code &&
+        work.querySelector('#page.menu .grid button.selected')
       work.hidden = false
       work.inert = true
       work.classList.add('tracking')
@@ -521,7 +581,10 @@ const Phone = (() => {
     work.style.transform = 'translate(-50%,-50%) translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + sx + ',' + sy + ')'
     // Only the images need aspect correction. Avoid invalidating the whole OS subtree.
     const scale = '1 ' + sx / sy
-    for (const icon of api.icons) icon.style.scale = scale
+    if (panel.iconScale !== scale) {
+      for (const icon of api.icons) icon.style.scale = scale
+      panel.iconScale = scale
+    }
   }
   function pose(t) {
     const slider = code === 'onyx' || code === 'titanium',
@@ -614,7 +677,14 @@ const Phone = (() => {
         }
         if (u >= menuAt && !anim.menu) {
           anim.menu = true
-          if (anim.splash) display.material.color.setScalar(1)
+          if (anim.splash) {
+            display.material.color.setScalar(1)
+            if (!frontFacing()) {
+              display.material.map.dispose()
+              display.material.map = null
+              display.material.needsUpdate = true
+            }
+          }
           if (!flat && testing) replace(display, interior())
           if (anim.splash && anim.length > 1) sound('boot')
         }

@@ -16,6 +16,26 @@ body:not([data-phone='executive']) #os {
     0 0 0 1px var(--accent),
     0 0 0 4px #121417;
 }
+[data-device='metro'] #work {
+  background: linear-gradient(120deg, #1f3450, #91a6bb 14%, #304962 43%, #152e4b);
+  border-radius: 18px;
+}
+[data-phone='metro'] #page.menu {
+  background:
+    repeating-linear-gradient(0deg, #091f3c0c 0 1px, transparent 1px 3px),
+    linear-gradient(158deg, var(--mid), var(--deep) 74%);
+}
+[data-phone='metro'] .grid .selected {
+  border-radius: 4px;
+  border-color: var(--accent);
+  background: linear-gradient(#ffffff24, transparent 48%, #0003 49%), var(--mid);
+  box-shadow: inset 0 0 0 1px #172d48, 1px 2px #081c32;
+}
+[data-phone='metro'] .grid button {
+  font-family: Tahoma, sans-serif;
+  text-shadow: 1px 1px #0d233b;
+}
+[data-phone='metro'] .menuLine { font: bold 13px monospace; color: var(--accent); background: var(--deep); }
 [data-device='onyx'] #work {
   background: linear-gradient(120deg, #090809, #635d60 11%, #171717 30%, #383538 68%, #110e0f);
   border-radius: 20px;

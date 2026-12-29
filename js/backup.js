@@ -51,6 +51,7 @@ function validate(data) {
   for (let key of ['items', 'notes', 'diary', 'metrics', 'ledger', 'rewards', 'categories'])
     check(arr(data[key]))
   check(data.categories.length >= 6 && data.categories.every(str) && obj(data.marks))
+  check(data.starter === undefined || data.starter === 'metro')
   const settings = data.settings
   check(
     obj(settings) &&
@@ -176,7 +177,7 @@ function validate(data) {
     } else if (l.type === 'purchase') {
       check(
         has(goods, l.ref) &&
-          l.ref !== 'executive' &&
+          !bundled(l.ref, data) &&
           !purchases.has(l.ref) &&
           (l.amount === -goods[l.ref][2] * 100 ||
             (has(previousPrices, l.ref) && previousPrices[l.ref].includes(-l.amount / 100))) &&
@@ -379,7 +380,7 @@ function settingsView(h) {
         .map(([id, v]) => (id === 'sms' ? Inbox.button() : act(v + '  ›', 'go:' + id)))
         .join(
           '',
-        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.6.7 · The Good Life Edition · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
+        )}${act('Показать весь телефон', 'wide')}${act('Закрыть телефон', 'close', 'btn primary')}<small>MERCER OS 2.7.0 · The Good Life Edition · ${phoneNames[s.phone]}<br>Индикаторы сети и заряда декоративные. Цифры 1–9 открывают разделы. Повторное нажатие Enter пропускает анимацию.</small></div>`,
       'Профиль',
       'go:profile',
     )

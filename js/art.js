@@ -80,9 +80,33 @@ const Art = (() => {
       }),
     )
   }
-  function cover(info, accent = '#89d1e8') {
+  function cover(info, accent = '#89d1e8', mono = false) {
     let { time, date, done, total } = info
     return canvas(720, 566, (c, w, h) => {
+      if (mono) {
+        const ink = '#292917'
+        const back = c.createLinearGradient(0, 0, 0, h)
+        back.addColorStop(0, '#ab975a')
+        back.addColorStop(0.25, '#ffdc89')
+        back.addColorStop(1, '#ecc571')
+        c.fillStyle = back
+        c.fillRect(0, 0, w, h)
+        c.fillStyle = ink
+        for (let i = 0; i < 4; i++) c.fillRect(52 + i * 21, 97 - 16 * (i + 1), 14, 16 * (i + 1))
+        words(c, 'MERCER', 360, 72, 43, ink, 'monospace', 4)
+        c.strokeStyle = ink
+        c.lineWidth = 7
+        c.strokeRect(552, 45, 105, 49)
+        c.fillRect(660, 57, 12, 25)
+        for (let i = 0; i < 4; i++) c.fillRect(562 + 23 * i, 54, 17, 31)
+        words(c, time, 360, 236, 193, ink, 'monospace')
+        words(c, date.toUpperCase(), 360, 389, 56, ink, 'monospace')
+        c.fillRect(47, 438, 626, 5)
+        words(c, 'ОСТАЛОСЬ ' + (total - done), 360, 493, 48, ink, 'monospace')
+        c.fillStyle = '#57451c26'
+        for (let y = 0; y < h; y += 5) c.fillRect(0, y, w, 1)
+        return
+      }
       let g = c.createLinearGradient(0, 0, w * 0.3, h)
       g.addColorStop(0, '#132734')
       g.addColorStop(0.5, '#040d14')
@@ -171,6 +195,7 @@ const Art = (() => {
         formal = code === 'prestige',
         ice = code === 'platinum'
       const [edge, centre, accent, light] = {
+        metro: ['#0b2145', '#285d97', '#ffda87', '#fffbeb'],
         executive: ['#021125', '#16487e', '#aedcff', '#ffffff'],
         onyx: ['#030304', '#2a040b', '#ff5147', '#ffa792'],
         titanium: ['#021319', '#0b505e', '#76f9ed', '#f7ffff'],
@@ -197,7 +222,9 @@ const Art = (() => {
       c.strokeStyle = accent
       c.lineWidth = 4
       c.fillStyle = foil
-      if (compact) {
+      if (code === 'metro') {
+        for (let i = 0; i < 5; i++) c.fillRect(-84 + i * 36, 40 - i * 27, 25, 31 + i * 27)
+      } else if (compact) {
         // A five-row matrix on a green, transflective-looking display.
         const rows = ['0100010', '0110110', '1011101', '1001001', '1000001']
         c.fillStyle = light

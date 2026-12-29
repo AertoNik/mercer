@@ -4,6 +4,7 @@ const Sound = (() => {
   const samples = {}
   // Pitch of the mechanism, speaker bandwidth, keypad tone and body resonance.
   const profiles = {
+    metro: [1.26, 3150, 1.075, 1280],
     executive: [1, 4700, 1, 760],
     compact: [1.19, 3300, 1.12, 1150],
     onyx: [0.88, 3870, 0.88, 570],

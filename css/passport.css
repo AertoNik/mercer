@@ -351,8 +351,8 @@
     inset 0 0 0 1px #fff6,
     0 2px 4px #120802aa;
 }
-.ppKey:first-child:not(:only-child),
-.ppKey:last-child:not(:only-child) {
+.ppKey:first-child:not(:only-child):not([data-a="back"]),
+.ppKey:last-child:not(:only-child):not([data-a="back"]) {
   font:
     25px Georgia,
     serif;
@@ -360,22 +360,58 @@
 .ppKey:active {
   filter: brightness(0.82);
 }
-.ppPlans {
-  color: #fff1cb;
-  background: #21100487;
-  padding: 6px 12px;
-  border-radius: 4px;
-  border: 1px solid #e0bc773d;
-  font:
-    14px/1.4 Tahoma,
-    Arial,
-    sans-serif;
+
+
+/* Paper travel wallet, shown only for unexpired bookings. */
+.ppStub {
+  display:flex; align-items:stretch; width:min(100%,362px); padding:0;
+  background:#f7f1db; color:#203759; border:0; border-radius:3px;
+  box-shadow:0 2px 4px #100a05ac; text-align:left; font:13px Tahoma,sans-serif;
 }
-.ppPlans summary {
-  padding: 2px;
-  color: inherit;
-  cursor: pointer;
+.ppStub span,.ppStub b,.ppStub i { display:flex; align-items:center; padding:8px; min-height:43px; }
+.ppStub span { background:#183c61; color:#fff5cf; font-weight:bold; border-right:2px dashed #b9b198; }
+.ppStub b { flex:1; font: bold 13px 'Courier New',monospace; }
+.ppStub i { font:22px Georgia,serif; background:#e3d4ac; }
+.ppTicket {
+  width:min(100%,376px); container-type:inline-size; box-shadow:1px 5px 11px #180c00ba;
+  background:linear-gradient(105deg,#fffdefeb,#f7f1dcec),url(../assets/textures/grain.png);
+  color:#112c52; font: bold 15px 'Courier New',monospace;
+  border-radius:4px; overflow:hidden;
 }
-.ppPlans div {
-  margin-top: 6px;
+.ppCompany,.ppHolder,.ppCoupon { display:flex; align-items:center; justify-content:space-between; gap:5px; }
+.ppCompany { background:linear-gradient(120deg,#113056,#275277); padding:5% 4%;
+  color:#fffdf2; border-bottom:5px solid #b88448; font:italic 5cqw Georgia,serif; }
+.ppCompany b { font: bold 6.6cqw Georgia,serif; letter-spacing:.04em; }
+.ppCompany span { margin-left:auto; font:bold 3cqw Tahoma,sans-serif; }
+.ppItin { padding:5%; background:repeating-linear-gradient(125deg,#78a59110 0 1px,transparent 1px 4px); }
+.ppTicket small { display:block; color:#5c5547; font: bold max(10px,3.35cqw) Tahoma,sans-serif;
+  text-transform:uppercase; margin:0 0 4px; }
+.ppPassenger { display:block; font-size:5.5cqw; margin:1% 0 3%; text-transform:uppercase; overflow-wrap:anywhere; }
+.ppCity { color:#923d2b; font: bold 4.7cqw Tahoma,sans-serif; margin-bottom:5%; }
+.ppLeg { padding:5% 0 3%; border-top:1px solid #adab93; display:grid;
+  grid-template-columns:1fr auto; align-items:center; gap:8px 5px; font-size:4.4cqw; }
+.ppLeg strong { font: bold 6.3cqw/1 'Courier New',monospace; white-space:nowrap; }
+.ppLeg div:nth-child(2) { text-align:right; }
+.ppUsed,.ppOK { justify-self:end; line-height:1.3; letter-spacing:.06em; color:#265942; }
+.ppUsed { font-size:3.8cqw; border:1px solid currentColor; color:#923d2b; padding:1px 4px; transform:rotate(-4deg); }
+.ppCoupon { padding:5%; border-top:2px dashed #897c64; background:#e0dfc7a6; font-size:4cqw; }
+.ppCoupon svg { width:48%; height:9cqw; fill:#18283a; }
+.ppExpiry { max-width:315px; text-align:center; text-shadow:1px 1px 2px #1d1006; line-height:1.45; }
+
+.ppWallet { gap:11px; }
+.ppWallet .ppNav { margin:0; }
+.ppBooked .ppBook { width:min(94%,360px,max(194px,calc(74svh - 239px))); }
+@media (max-height:800px) {
+  .ppWallet .ppTicket { width:min(100%,343px); }
+  .ppWallet,.ppBooked { padding:10px; gap:10px; }
+  .ppWallet .ppItin { padding-block:4%; }
+}
+@media (max-height:680px) {
+  .ppWallet,.ppBooked { gap:7px; padding:8px; }
+  .ppWallet .ppTicket { width:min(100%,300px); }
+  .ppCompany,.ppCoupon,.ppItin,.ppLeg { padding-block:2.5%; }
+  .ppLeg { gap:5px; }
+  .ppExpiry { font-size:12px; }
+  .ppBooked .ppNav { margin-top:2px; }
+  .ppStub b { padding:5px; font-size:12px; }
 }
