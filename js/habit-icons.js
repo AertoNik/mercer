@@ -143,7 +143,10 @@ const HabitIcons = (() => {
         path('M3 37L5 31 9 35Z',ink) + line('M11 27L29 9') + path('M25 6L30 1 39 10 34 15Z',ruby)],
       ['Открытая книга', gloss('M2 9H38V35H2Z') + path('M4 6Q13 4 20 9Q29 4 36 6V30Q27 28 20 33Q13 28 4 30Z',paper) +
         line('M20 9V32M8 13L16 15M8 18L16 20M24 15L32 13M24 20L32 18',ink,1.2)],
-      ['Иностранный язык', gloss('M3 4H37V29H20L11 37V29H3Z') + line('M8 23L14 10 20 23M10 19H18M24 11H32M28 11V22M24 22H32','#fff',2.5)],
+      ['Иностранный язык', gloss('M2 3H26V23H14L7 29V23H2Z') +
+        line('M7 18L13 8 18 18M10 15H16','#fff',2.4) +
+        path('M18 14H38V33H34V38L27 33H18Z',paper) +
+        line('M32 29V18H28C22 18 22 24 28 24H32M28 24L24 29',ink,2.3)],
       ['Шахматы', box(4,32,32,5) + gloss('M9 31Q17 21 13 17L6 21 3 16 14 7V2L20 6Q32 7 31 31Z') +
         disc(15,11,1.6,gold) + shine('M22 9Q28 12 27 24')],
       ['Идея', path('M14 28Q14 25 10 21A13 13 0 1 1 30 21Q26 25 26 28Z',gold) +
@@ -155,10 +158,17 @@ const HabitIcons = (() => {
       ['Секундомер',box(16,1,8,7)+box(29,6,6,7)+rim(20,22,16)+line('M20 22L26 15',ruby,2.5)+line('M20 12V15M10 22H13M27 22H30M20 29V32',ink)],
       ['Плавание',disc(29,17,5,gold)+line('M4 22L17 9 24 14M16 10L22 22','currentColor',5)+line('M3 26Q8 21 14 26T25 26T37 26M3 33Q8 28 14 33T25 33T37 33','#137da4',3)],
       ['Теннис',line('M5 36L19 22',ink,6)+line('M5 36L19 22',gold,3)+disc(25,14,12,paper,'currentColor',3)+line('M19 7V22M25 5V23M31 7V21M16 10H34M16 16H34M20 21H30',ink,1)+disc(30,32,5,'#d5ee49')],
-      ['Пульс',gloss('M20 36C-12 15 7 -6 20 10C33 -6 52 15 20 36Z') + line('M5 20H13L17 12 21 26 25 17 28 20H35','#fff',2.4)],
-      ['Весы',box(4,3,32,34)+gloss('M8 9Q20 2 32 9L28 19H12Z')+line('M20 17L24 9', '#fff',2)+line('M11 23V31M29 23V31',ink,3)],
+      ['Пульс', box(2,5,36,30,silver,5) + box(5,8,30,23,ink,3) +
+        line('M7 15H33M7 24H33M13 10V29M21 10V29M29 10V29','#597085',0.8) +
+        line('M7 21H12L15 16 19 27 23 12 26 21H33','#8bffad',2.5) +
+        disc(31,12,2,ruby,'none') + line('M15 33H25','currentColor',2)],
+      ['Весы', box(3,3,34,34,silver,6) + path('M8 11Q20 2 32 11L27 20H13Z',paper) +
+        line('M13 11L15 13M20 9V12M27 11L25 13',ink,1.5) + line('M20 18L25 12',ruby,2.3) +
+        box(8,22,9,11,'currentColor',3) + box(23,22,9,11,'currentColor',3) + shine('M10 25H14M25 25H29')],
       ['Таблетки',path('M4 25L24 5C31 -2 42 9 35 16L15 36C8 43 -3 32 4 25Z',paper)+gloss('M14 15L24 5C31 -2 42 9 35 16L25 26Z')+shine('M20 14L27 7')+disc(31,31,7,gold)+line('M27 27L35 35',ink)],
-      ['Растяжка',disc(20,7,5,gold)+line('M4 9L20 17 36 9M20 17V24L6 36M20 24L34 36',ink,6)+line('M4 9L20 17 36 9M20 17V24L6 36M20 24L34 36','currentColor',3.4)],
+      ['Растяжка', disc(18,7,4.8,gold) + line('M4 14H34M18 15L21 24 10 35M21 24H31L35 35',ink,6) +
+        line('M4 14H34M18 15L21 24 10 35M21 24H31L35 35','currentColor',3.5) +
+        line('M5 35H11M34 35H38',ink,3) + shine('M7 13H25')],
     ]],
     ['Работа и связь', [
       ['Письмо',box(2,8,36,25,paper)+line('M3 32L16 19M37 32L24 19',ink)+gloss('M2 9L20 24 38 9Z')+shine('M8 11H32')],
@@ -181,17 +191,74 @@ const HabitIcons = (() => {
       ['Будильник',line('M9 36L14 30M31 36L26 30',ink,4)+disc(9,9,6,gold)+disc(31,9,6,gold)+rim(20,22,15)+line('M20 14V22L27 25',ink,2.5)],
     ]],
     ['Увлечения и поездки', [
-      ['Фотоаппарат',box(2,11,36,24)+box(12,6,14,7)+disc(21,23,10,ink)+disc(21,23,7,'currentColor')+disc(19,21,3,aqua)+box(5,14,6,4,gold,1)],
-      ['Компакт-диск',disc(20,20,17,silver)+path('M8 8L32 32 24 36 16 4Z','currentColor','none')+disc(20,20,7,silver)+disc(20,20,3,paper)],
-      ['Наушники',line('M6 26V16C6 0 34 0 34 16V26',ink,6)+line('M6 26V16C6 0 34 0 34 16V26',silver,3)+box(3,19,10,16,'currentColor')+box(27,19,10,16,'currentColor')],
+      ['Фотоаппарат', box(5,7,8,6) + box(2,10,36,25,silver,4) + box(3,18,34,13,'currentColor',2) +
+        box(14,6,14,6,ink) + box(29,12,6,4,gold,1) + disc(21,23,11,silver) +
+        disc(21,23,8.4,ink) + disc(21,23,6.2,'currentColor','#73cad9',1) + disc(19,21,3,aqua,'none') +
+        disc(18,20,1.6,'#fff','none') + disc(7,14,1.8,ruby)],
+      ['Компакт-диск', disc(20,20,17,silver) + path('M20 20L6 12Q10 5 16 5L20 20 34 28Q30 35 24 35Z',aqua,'none') +
+        path('M20 20L26 5 32 10 20 20 14 35 8 30Z','currentColor','none') +
+        path('M20 20L10 8 14 6 20 20 30 32 26 34Z',gold,'none') +
+        disc(20,20,7,paper) + disc(20,20,3,ink) + shine('M6 18Q7 8 19 6')],
+      ['Наушники', line('M5 25V17C5 -1 35 -1 35 17V25',ink,6) + line('M5 25V17C5 -1 35 -1 35 17V25',silver,3) +
+        box(2,20,9,13,silver,4) + box(29,20,9,13,silver,4) + box(7,17,8,19,'currentColor',4) +
+        box(25,17,8,19,'currentColor',4) + shine('M10 21V28M28 21V28')],
       ['Кино',gloss('M4 15H36V35H4Z')+path('M3 10L34 2 36 9 5 17Z',ink)+line('M9 10L14 13M19 8L24 11M27 5L32 8','#fff',3)+path('M16 19L27 25 16 31Z',gold)],
       ['Самолёт',path('M18 5Q20 -1 22 5L24 15 38 24V28L23 23 22 31 27 35V38L20 36 13 38V35L18 31 17 23 2 28V24L16 15Z',silver)+line('M20 8V26','currentColor',2.4)],
       ['Автомобиль',gloss('M3 20L9 9H31L37 20V33H3Z')+path('M8 19L12 12H28L32 19Z',aqua)+disc(9,26,3,gold)+disc(31,26,3,gold)+line('M15 26H25M7 35H11M29 35H33',ink,3)],
       ['Компас',disc(20,20,17,gold)+disc(20,20,14,paper)+path('M30 9L23 23 16 17Z',ruby)+gloss('M10 31L16 17 23 23Z')+disc(20,20,2,silver)],
-      ['Кубок',box(3,7,34,14,gold,6)+path('M10 3H30Q30 22 22 24V30H28V34H12V30H18V24Q10 22 10 3Z',gold)+shine('M14 6Q14 16 17 18')+box(9,33,22,5,'currentColor',1)],
+      ['Кубок', path('M11 8H3Q3 22 15 21M29 8H37Q37 22 25 21', 'none',ink,5) +
+        line('M11 8H3Q3 22 15 21M29 8H37Q37 22 25 21',gold,2.6) +
+        path('M10 4H30Q30 22 22 24V29H27V33H13V29H18V24Q10 22 10 4Z',gold) +
+        box(9,2,22,4,gold) + shine('M14 8Q14 16 17 19') + box(8,33,24,5,'currentColor',1) + box(16,34,8,3,gold,0)],
+    ]],
+    ['На каждый день', [
+      // Enamel, polished metal and paper at the same 40-unit scale as the original set.
+      ['Уход за зубами', path('M20 6C9 -1 1 6 5 17C9 25 8 37 14 37C18 37 16 23 20 23C24 23 22 37 26 37C32 37 31 25 35 17C39 6 31 -1 20 6Z',paper) +
+        path('M6 13Q10 21 17 18T33 17Q29 24 27 33Q26 20 20 20Q14 20 13 32Z','#92c9dc','none') +
+        line('M15 5L22 8','#6d8a98') + gloss('M30 1L32 8 39 10 32 12 30 19 28 12 21 10 28 8Z')],
+      ['Стирка', box(5,2,30,36,silver,3) + box(7,4,26,7,paper,1) + line('M10 7H17',ink,2) +
+        disc(28,7,2,gold) + disc(20,24,11,ink) + disc(20,24,8.8,aqua) +
+        gloss('M12 23Q16 20 20 24T28 23A8 8 0 0 1 12 23Z') + shine('M14 21Q16 17 20 17')],
+      ['Растения', path('M20 19Q4 21 3 6Q17 5 20 19Z',green) +
+        path('M20 15Q21 1 37 2Q34 18 20 15Z','#9bca49') +
+        line('M20 25V15L29 8M19 18L10 12','#365725',2) + shine('M24 9L28 6') +
+        gloss('M8 23H32L29 37H11Z') + box(6,21,28,6,gold) + shine('M13 29L14 34')],
+      ['Домашние животные', gloss('M20 17C14 17 12 23 7 28C3 36 10 39 16 36Q20 34 24 36C30 39 37 36 33 28C28 23 26 17 20 17Z') +
+        [ [6,17],[15,9],[25,9],[34,17] ].map(([x,y]) =>
+          disc(x,y,4.4,'currentColor') + disc(x-1,y-1,1.5,'#fff9','none')).join('') + shine('M12 29L17 23')],
+      ['Ключи', path('M20 16L37 33 32 38 27 33 25 35 21 31 23 29 15 21Z',silver) +
+        line('M20 20L34 34','#fff',1.5) + disc(13,13,11,gold) + disc(11,11,4,'currentColor') +
+        shine('M6 8Q10 2 17 6') + line('M10 20L16 20','#a56119')],
+      ['Ремонт', gloss('M18 28L8 38 2 32 13 21Z') + path('M8 4L36 31 31 36 4 8Z',silver) +
+        path('M4 5L10 2 18 10 11 17 3 10Z',gold) +
+        path('M3 31L21 13Q19 1 31 2L26 8 31 13 38 7Q40 20 27 19L9 37Q1 39 3 31Z',silver) +
+        line('M12 29L25 16','currentColor',2.5) + disc(8,32,2,ink)],
+      ['Посылка', path('M3 10L20 3 37 10V30L20 38 3 30Z',gold) +
+        gloss('M20 17L37 10V30L20 38Z') + line('M3 10L20 17V37',ink) +
+        path('M10 7L16 5 32 12V20L27 22V14Z',paper) + path('M6 17L16 21V28L6 24Z',paper) +
+        line('M8 20L13 22',ink,1)],
+      ['Поезд и метро', line('M12 30L6 38M28 30L34 38M9 35H31',ink,2.5) +
+        gloss('M6 29V9Q6 2 14 2H26Q34 2 34 9V29Q34 32 29 32H11Q6 32 6 29Z') +
+        box(9,10,22,11,aqua,2) + line('M20 10V21',ink) + shine('M11 17L15 12M23 17L27 12') +
+        box(14,5,12,3,gold,1) + disc(12,26,2.6,gold) + disc(28,26,2.6,gold) + line('M17 29H23',silver,2)],
+      ['Резервная копия', gloss('M4 3H31L37 9V37H4Z') + box(10,3,18,12,silver,1) +
+        box(21,5,4,8,ink,0) + box(9,20,23,17,paper,1) + line('M13 25H28M13 30H25','#7192ac',1.5) +
+        line('M6 5V26','#fff9') + disc(34,33,1,'#fff','none')],
+      ['Запись голоса', box(17,26,6,10) + box(10,35,20,3,silver,1) +
+        line('M7 17C7 35 33 35 33 17',ink,5) + line('M7 17C7 35 33 35 33 17',silver,2.5) +
+        box(12,2,16,23,'currentColor',8) + line('M15 9H25M15 14H25M16 19H24','#edf8fc',2) +
+        disc(32,7,4,ruby) + disc(31,6,1.2,'white','none')],
+      ['Рисование', path('M25 4C7 -2 -4 18 6 31Q15 41 24 35Q28 33 23 28Q21 24 28 24C42 26 40 9 25 4Z',paper) +
+        disc(11,14,3.3,ruby) + disc(20,9,3.3,gold) + disc(10,24,3.3,green) + disc(17,31,3,'currentColor') +
+        gloss('M19 22Q14 18 29 9L38 3 32 13Z') + path('M20 19Q12 18 14 26Q22 26 22 21Z',ink) + line('M21 16L24 19',silver,3)],
+      ['Баскетбол', disc(20,20,17,'#e98a33') + disc(20,20,17,'url(#hiGloss)') +
+        line('M7 9L33 31M31 7L9 33M17 4Q14 15 3 17M37 23Q26 25 23 37',ink,2) +
+        shine('M9 12Q14 5 21 6')],
     ]],
   ]
-  for (const [, entries] of groups) {
+  const sets = [{ title: 'Основные', start: 0, count: 16 }]
+  for (const [group, entries] of groups) {
+    sets.push({ title: group, start: pictures.length + classic.length, count: entries.length })
     for (const [title, art] of entries) {
       labels.push(title)
       pictures.push(art)
@@ -276,11 +343,11 @@ const HabitIcons = (() => {
     const auto = x.icon < 8 ? x.icon : 6
     const option = (i) =>
       `<label title="${name(i)}"><input type="radio" name="icon" aria-label="${name(i)}" value="${i + 8}" ${x.icon === i + 8 ? 'checked' : ''}><span>${glyph(i)}</span></label>`
-    const section = x.icon >= 32 ? 1 + Math.floor((x.icon - 32) / 8) : 0
-    const titles = ['Основные', ...groups.map(([title]) => title)]
-    const grids = titles.map((_, n) => {
-      const start = n === 0 ? 0 : 24 + (n - 1) * 8
-      return `<div class="habitChoices" data-set="${n}" ${n === section ? '' : 'hidden'}>${Array.from({length:n ? 8 : 16}, (_, j) => option(start + j)).join('')}</div>`
+    const section = Math.max(0, sets.findIndex(({ start, count }) =>
+      x.icon >= start + 8 && x.icon < start + 8 + count))
+    const titles = sets.map(({ title }) => title)
+    const grids = sets.map(({ start, count }, n) => {
+      return `<div class="habitChoices" data-set="${n}" ${n === section ? '' : 'hidden'}>${Array.from({length: count}, (_, j) => option(start + j)).join('')}</div>`
     }).join('')
     return `<details class="habitPick" style="--habit-color:${color(x.color)}"><summary><span class="habitPreview">${caption(x)}</span></summary>
       <label class="habitAuto"><input type="radio" name="icon" value="${auto}" ${(x.icon ?? 6) < 8 ? 'checked' : ''}> ${x.kind === 'task' ? 'По названию задачи' : 'По названию и режиму'}</label>
