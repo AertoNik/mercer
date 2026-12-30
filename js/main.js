@@ -441,19 +441,39 @@ async function boot() {
       .register('./service-worker.js', { updateViaCache: 'none' })
       .catch((e) => console.warn(e))
 }
-function viewport() {
-  let v = window.visualViewport
-  if (!v || v.scale !== 1) return
-  if (!document.activeElement.matches('input,textarea,select') || v.height >= innerHeight - 80) {
-    $('#work').style.maxHeight = ''
-    $('#work').style.top = ''
-    return
-  }
-  $('#work').style.maxHeight = Math.max(180, v.height - 10) + 'px'
-  $('#work').style.top = v.offsetTop + v.height / 2 + 'px'
+// Safari reports keyboard resize and viewport pan separately. Apply one layout
+// per frame and keep it through blur/focus pairs while the keyboard is visible.
+let viewportFrame = 0, revealField = false
+function viewport(e) {
+  revealField ||= e.type === 'focusin' || e.type === 'resize'
+  if (viewportFrame) return
+  viewportFrame = requestAnimationFrame(() => {
+    viewportFrame = 0
+    const reveal = revealField
+    revealField = false
+    const v = window.visualViewport
+    if (!v || Math.abs(v.scale - 1) > 0.01) return
+    const frame = $('#work'), target = document.activeElement
+    const editing = page.contains(target) && target.matches('input,textarea,select')
+    const dock = v.height < innerHeight - 80 && (editing || frame.classList.contains('keyboard'))
+    frame.classList.toggle('keyboard', dock)
+    if (!dock) {
+      frame.style.removeProperty('--visible-height')
+      frame.style.removeProperty('--visible-top')
+      return
+    }
+    frame.style.setProperty('--visible-height', Math.round(v.height) + 'px')
+    frame.style.setProperty('--visible-top', Math.round(v.offsetTop) + 'px')
+    if (!reveal || !editing) return
+    const field = target.getBoundingClientRect(), area = page.getBoundingClientRect()
+    if (field.top < area.top + 8 || field.height > area.height - 16)
+      page.scrollTop += field.top - area.top - 8
+    else if (field.bottom > area.bottom - 8)
+      page.scrollTop += field.bottom - area.bottom + 8
+  })
 }
 window.addEventListener('resize', viewport)
-document.addEventListener('focusout', () => requestAnimationFrame(viewport))
+document.addEventListener('focusin', viewport)
 window.visualViewport?.addEventListener('resize', viewport)
 window.visualViewport?.addEventListener('scroll', viewport)
 boot()

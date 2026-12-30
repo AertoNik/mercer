@@ -25,6 +25,7 @@
     0 0 0 1px #8e9397,
     0 0 0 4px #191c20;
   overflow: hidden;
+  overflow: clip;
   display: flex;
   flex-direction: column;
   background: var(--deep);
@@ -105,13 +106,19 @@ header span {
   flex-direction: column;
   position: relative;
   flex: 1;
+  min-height: 0;
+  min-width: 0;
   overflow: auto;
   scrollbar-width: thin;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
+  scroll-padding-block: 10px;
   background: linear-gradient(110deg, #fff8, transparent 30%), var(--paper);
   color: var(--ink);
   outline: none;
   overflow-wrap: anywhere;
+}
+#page input, #page select, #page textarea {
+  color-scheme: light;
 }
 #page > * {
   flex-shrink: 0;
@@ -857,6 +864,17 @@ header .todayCount {
   .payScale label { display: grid; grid-template-columns: 77px minmax(0,1fr); align-items: center; margin: 5px }
   .payScale > label { display: flex; align-items: stretch }
   .payScale select { font-size: 13px }
+}
+/* Keep form controls large enough to avoid focus zoom on touch screens. */
+@media (pointer: coarse) {
+  #page form :is(input, select, textarea) { font-size: 16px; max-width: 100%; }
+  .payPair:not([hidden]) { display: block; margin: 0 }
+  .payScale label { display: grid; grid-template-columns: 77px minmax(0,1fr); align-items: center; margin: 5px }
+  .payScale > label { display: flex; align-items: stretch }
+}
+@media (pointer: coarse) and (max-width: 369px) {
+  .payScale .payPair label { display: flex; align-items: stretch }
+  .payScale select { font-family: Arial, sans-serif; letter-spacing: -0.35px; padding-inline: 1px; }
 }
 
 #page .btn [data-backup-hint]:not([hidden]) {

@@ -225,7 +225,8 @@ function editView(h) {
     'submit',
   )
   quotePay(page.querySelector('form'))
-  if (!h.item) page.querySelector('input').focus({ preventScroll: true })
+  if (!h.item && !matchMedia('(pointer: coarse)').matches)
+    page.querySelector('input').focus({ preventScroll: true })
 }
 function month(d, activity) {
   let first = d.slice(0, 7) + '-01',

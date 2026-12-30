@@ -526,7 +526,7 @@ const Phone = (() => {
   }
   // Keep the live OS on the projected LCD. As the camera approaches, release
   // the display edges to the available viewport, including the safe insets.
-  const topLeft = new THREE.Vector3(), bottomRight = new THREE.Vector3()
+  const projection = new THREE.Matrix4()
   let panel, warmed = false, warming = false
   // Paint the menu once behind the opaque closed chassis without blocking input.
   function finishWarmup() {
@@ -554,11 +554,12 @@ const Phone = (() => {
     panel = null
     work.inert = false
     work.classList.remove('tracking')
+    work.style.removeProperty('--rim')
     work.style.removeProperty('transform')
     for (const icon of api.icons) icon.style.removeProperty('scale')
     stage.style.removeProperty('opacity')
   }
-  function trackPanel(k) {
+  function preparePanel() {
     if (!panel) {
       // Reuse the warmed keypad on first wake too. Boutique samples use spans, never buttons.
       const reuse = here().id === 'home' && document.body.dataset.device === code &&
@@ -569,20 +570,30 @@ const Phone = (() => {
       if (!reuse) api.show()
       panel = work.getBoundingClientRect()
     }
-    const { width, height } = display.geometry.parameters
-    topLeft.set(-width / 2, height / 2, 0).applyMatrix4(display.matrixWorld).project(cam)
-    bottomRight.set(width / 2, -height / 2, 0).applyMatrix4(display.matrixWorld).project(cam)
-    const w = (bottomRight.x - topLeft.x) * viewportWidth / 2
-    const h = (topLeft.y - bottomRight.y) * viewportHeight / 2
-    const x = (2 + topLeft.x + bottomRight.x) * viewportWidth / 4
-    const y = (2 - topLeft.y - bottomRight.y) * viewportHeight / 4
-    const dx = (x - panel.left - panel.width / 2) * k
-    const dy = (y - panel.top - panel.height / 2) * k
-    const sx = 1 + (w / panel.width - 1) * k
-    const sy = 1 + (h / panel.height - 1) * k
-    work.style.transform = 'translate(-50%,-50%) translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + sx + ',' + sy + ')'
-    // Only the images need aspect correction. Avoid invalidating the whole OS subtree.
-    const scale = '1 ' + sx / sy
+  }
+  function trackPanel(k) {
+    // Map local LCD coordinates to CSS pixels around the panel's transform origin.
+    // Retaining clip W maps all four corners, including the tilt of a flip phone.
+    const m = projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+      .multiply(display.matrixWorld).elements
+    const lcd = display.geometry.parameters
+    const w = viewportWidth / 2, h = viewportHeight / 2
+    const dx = w - panel.left - panel.width / 2
+    const dy = h - panel.top - panel.height / 2
+    const factor = k / m[15]
+    const u = lcd.width / panel.width * factor, v = -lcd.height / panel.height * factor
+    const sx = 1 - k + (w * m[0] + dx * m[3]) * u
+    const sy = 1 - k + (dy * m[7] - h * m[5]) * v
+    const x = (w * m[12] + dx * m[15]) * factor
+    const y = (dy * m[15] - h * m[13]) * factor
+    const matrix = [
+      sx, (dy * m[3] - h * m[1]) * u, 0, m[3] * u,
+      (w * m[4] + dx * m[7]) * v, sy, 0, m[7] * v,
+      0, 0, 1, 0, x, y, 0, 1,
+    ]
+    work.style.transform = 'translate(-50%,-50%) matrix3d(' + matrix.join(',') + ')'
+    work.style.setProperty('--rim', String(1 - k))
+    const scale = '1 ' + sx / (sy - y * m[7] * v)
     if (panel.iconScale !== scale) {
       for (const icon of api.icons) icon.style.scale = scale
       panel.iconScale = scale
@@ -593,8 +604,9 @@ const Phone = (() => {
       swivel = code === 'revolve',
       bar = code === 'prestige',
       fold = !slider && !bar && !swivel
-    let a = current,
-      b = 1 - Math.sqrt(1 - focus)
+    let a = current
+    // Start the optical zoom before easing the remaining space into the full display.
+    const b = focus * (1 + 0.6 * (1 - focus))
     if (fold) pivot.rotation.x = -(Math.PI - 0.265) * a
     const parked = code === 'titanium' ? -9.14 : -9.653
     const travel = slideStop - parked
@@ -613,11 +625,12 @@ const Phone = (() => {
     const narrow = bar ? 7.21 : 6.22 + 0.8 * a + Math.sin(swing) * 7.8 + 1.85 * lift
     const scale = Math.min(((viewportHeight - (testing ? 85 : 0)) * 0.936) / tall, viewportWidth / narrow)
     const unit = (1 - b) * scale + b * zoom
+    const weight = (1 - b) * scale / unit
     let center = bar ? 0 : swivel ? 2.29 * (Math.cos(swing) - 1) : -4.51 * (1 - a)
     if (slider) center = (code === 'onyx' ? -4.8 : -4.568) + travel * a / 2
     model.position.set(
       3.54 * Math.sin(swing) + 0.38 * lift,
-      (-center - 0.34 * lift) * (1 - b) - (4.93 + slideStop) * b,
+      (-center - 0.34 * lift) * weight - (4.93 + slideStop) * (1 - weight),
       0,
     )
     rig.rotation.order = 'YXZ'
@@ -627,7 +640,10 @@ const Phone = (() => {
       (bar ? -0.044 : -0.078) * (1 - a) * (1 - b),
       'YXZ',
     )
-    rig.position.y = testing ? 34 / unit : 0
+    // Account for the camera magnification when centring the LCD. Anchor its top
+    // on tall viewports, leaving space for the menu to expand downwards.
+    const extra = panel ? Math.max(0, panel.height - display.geometry.parameters.height * zoom) : 0
+    rig.position.y = testing ? 34 / unit : b * extra / (2 * unit)
     cam.position.z = viewportHeight / (2 * Math.tan((cam.fov * Math.PI) / 360) * unit) + 0.85 + 0.68 * a
     cam.position.x = cam.position.y = 0
     // The shadow silhouette stays fixed while the camera moves.
@@ -639,21 +655,22 @@ const Phone = (() => {
       shadow.style.transform = 'translate(-45%,calc(-47% + ' + offset + 'px)) rotate(' + 4.3 * (1 - a) + 'deg)'
     }
     shadow.style.opacity = (1 - b) * (0.94 - 0.4 * a) * (1 - 0.92 * Math.sin(swing))
-    // Share the distance between the physical camera and the LCD overlay.
-    // Their two remaining factors multiply to 1 - focus, giving a single easing curve.
-    const opacity = 1 - ease(clamp((b - 0.45) / 0.35))
+    // Keep the menu locked to the glass until the chassis has faded out.
+    const opacity = 1 - ease(clamp((focus - 0.21) / 0.33))
     stage.style.opacity = opacity
     if (!opacity) {
       // Still project the LCD, but don't submit an invisible chassis to WebGL.
       cam.updateMatrixWorld()
       display.updateWorldMatrix(true, false)
     } else renderer.render(scene, cam)
-    return 1 - b
+    return 1 - clamp((focus - 0.54) / 0.46) ** 2
   }
   function draw(t) {
     if (!ready || view === 'focus') return
     if (anim) {
-      let u = clamp((t - anim.start) / anim.length)
+      // A cold WebGL scene can delay the first frame beyond the entire stroke.
+      anim.start ??= t
+      const u = anim.length === 1 ? 1 : clamp((t - anim.start) / anim.length)
       const seg = (v, x, y) => ease(clamp((v - x) / (y - x)))
       if (anim.type === 'open') {
         // A bar phone wakes on a key press, without waiting for a hinge stroke.
@@ -729,6 +746,7 @@ const Phone = (() => {
         display.material.color.setScalar(0.7 + 0.3 * ease(clamp(current / 0.8)))
       display.visible = !live && (standby || !!anim?.splash || (testing && current > 0.94))
       lightKeys(t)
+      if (live && !panel) preparePanel()
       const remaining = pose(t)
       if (live) trackPanel(remaining)
       else if (!warmed && view === 'closed' && !testing) requestAnimationFrame(warmMenu)
@@ -766,7 +784,7 @@ const Phone = (() => {
       quickWake,
       from: focus,
       auto,
-      start: performance.now(),
+      start: null,
       length: skip || reduced() || flat ? 1
         : quickWake ? (auto ? 1050 : 380)
         : type === 'open' ? (auto ? 1720 : 890)
@@ -876,7 +894,7 @@ const Phone = (() => {
     }
   }
   stage.onpointerup = (e) => {
-    if (anim && anim.type === 'open' && performance.now() - anim.start > 330) {
+    if (anim?.type === 'open' && anim.start !== null && performance.now() - anim.start > 330) {
       anim.length = 1
       drag = null
       return

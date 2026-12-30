@@ -11,9 +11,18 @@
   --safe: max(7px, env(safe-area-inset-top));
   --bot: max(7px, env(safe-area-inset-bottom));
 }
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 body {
   margin: 0;
-  overflow: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+@media (pointer: coarse) {
+  body { position: fixed; inset: 0; }
 }
 [hidden] {
   display: none !important;
@@ -127,6 +136,8 @@ body:after {
   width: 100%;
 }
 #work {
+  --bezel-shadow: inset 0 0 0 2px #eef1f4aa, inset 0 0 0 5px #1c202580,
+    inset 1px 3px 14px #1119, 10px 22px 52px #000c;
   z-index: 2;
   will-change: transform;
   position: fixed;
@@ -149,20 +160,35 @@ body:after {
     #34363a
   );
   border: 1px solid #292b30;
-  box-shadow:
-    inset 0 0 0 2px #eef1f4aa,
-    inset 0 0 0 5px #1c202580,
-    inset 1px 3px 14px #1119,
-    10px 22px 52px #000c;
 }
 #work.warming {
   z-index: 0;
   top: 50%;
 }
+#work.keyboard:not(.tracking) {
+  /* Keep the top bezel in place as the keyboard takes space from the bottom. */
+  top: calc(var(--visible-top) + var(--safe));
+  height: min(840px, calc(var(--visible-height) - var(--safe) - 7px));
+  transform: translateX(-50%);
+}
 #work.warming,
 #work.tracking {
   pointer-events: none;
-  box-shadow: none;
+}
+#work::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: var(--bezel-shadow);
+  opacity: var(--rim, 1);
+  will-change: opacity;
+  pointer-events: none;
+  z-index: -1;
+}
+#work.warming::before,
+#work.tracking::before {
+  opacity: var(--rim, 0);
 }
 #page.menu .grid img {
   will-change: transform;
