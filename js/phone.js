@@ -524,9 +524,8 @@ const Phone = (() => {
       if (token === serial) fallbackMode(err)
     }
   }
-  // Keep the live OS on the projected LCD. As the camera approaches, release
-  // the display edges to the available viewport, including the safe insets.
-  const projection = new THREE.Matrix4()
+  // The same camera frames the hardware and the live OS, including safe insets.
+  const projection = new THREE.Matrix4(), framing = new THREE.Matrix4()
   let panel, warmed = false, warming = false
   // Paint the menu once behind the opaque closed chassis without blocking input.
   function finishWarmup() {
@@ -551,6 +550,7 @@ const Phone = (() => {
   }
   function releasePanel() {
     finishWarmup()
+    if (panel) cam.updateProjectionMatrix()
     panel = null
     work.inert = false
     work.classList.remove('tracking')
@@ -571,7 +571,28 @@ const Phone = (() => {
       panel = work.getBoundingClientRect()
     }
   }
-  function trackPanel(k) {
+  function frameScreen() {
+    // Keep the optical move first. Ease the camera frame to the final panel aspect
+    // as the keypad leaves the viewport, rather than moving the OS off the glass.
+    cam.updateProjectionMatrix()
+    if (!focus) return
+    cam.updateMatrixWorld()
+    display.updateWorldMatrix(true, false)
+    const m = projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+      .multiply(display.matrixWorld).elements
+    const { width, height } = display.geometry.parameters
+    const w = viewportWidth / 2, h = viewportHeight / 2
+    const sx = panel.width * m[15] / (w * m[0] * width)
+    const sy = panel.height * m[15] / (h * m[5] * height)
+    const dx = (panel.left + panel.width / 2) / w - 1 - sx * m[12] / m[15]
+    const dy = 1 - (panel.top + panel.height / 2) / h - sy * m[13] / m[15]
+    const fit = focus ** 3
+    framing.makeScale(1 + (sx - 1) * fit, 1 + (sy - 1) * fit, 1)
+    framing.setPosition(dx * fit, dy * fit, 0)
+    cam.projectionMatrix.premultiply(framing)
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
+  }
+  function trackPanel(rim) {
     // Map local LCD coordinates to CSS pixels around the panel's transform origin.
     // Retaining clip W maps all four corners, including the tilt of a flip phone.
     const m = projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
@@ -580,10 +601,10 @@ const Phone = (() => {
     const w = viewportWidth / 2, h = viewportHeight / 2
     const dx = w - panel.left - panel.width / 2
     const dy = h - panel.top - panel.height / 2
-    const factor = k / m[15]
+    const factor = 1 / m[15]
     const u = lcd.width / panel.width * factor, v = -lcd.height / panel.height * factor
-    const sx = 1 - k + (w * m[0] + dx * m[3]) * u
-    const sy = 1 - k + (dy * m[7] - h * m[5]) * v
+    const sx = (w * m[0] + dx * m[3]) * u
+    const sy = (dy * m[7] - h * m[5]) * v
     const x = (w * m[12] + dx * m[15]) * factor
     const y = (dy * m[15] - h * m[13]) * factor
     const matrix = [
@@ -592,7 +613,7 @@ const Phone = (() => {
       0, 0, 1, 0, x, y, 0, 1,
     ]
     work.style.transform = 'translate(-50%,-50%) matrix3d(' + matrix.join(',') + ')'
-    work.style.setProperty('--rim', String(1 - k))
+    work.style.setProperty('--rim', String(rim))
     const scale = '1 ' + sx / (sy - y * m[7] * v)
     if (panel.iconScale !== scale) {
       for (const icon of api.icons) icon.style.scale = scale
@@ -655,15 +676,12 @@ const Phone = (() => {
       shadow.style.transform = 'translate(-45%,calc(-47% + ' + offset + 'px)) rotate(' + 4.3 * (1 - a) + 'deg)'
     }
     shadow.style.opacity = (1 - b) * (0.94 - 0.4 * a) * (1 - 0.92 * Math.sin(swing))
-    // Keep the menu locked to the glass until the chassis has faded out.
-    const opacity = 1 - ease(clamp((focus - 0.21) / 0.33))
-    stage.style.opacity = opacity
-    if (!opacity) {
-      // Still project the LCD, but don't submit an invisible chassis to WebGL.
-      cam.updateMatrixWorld()
-      display.updateWorldMatrix(true, false)
-    } else renderer.render(scene, cam)
-    return 1 - clamp((focus - 0.54) / 0.46) ** 2
+    if (panel) frameScreen()
+    // Only crossfade the last sliver of the case into the working bezel.
+    const rim = clamp((focus - 0.79) / 0.21) ** 2
+    stage.style.opacity = 1 - rim
+    if (rim < 1) renderer.render(scene, cam)
+    return rim
   }
   function draw(t) {
     if (!ready || view === 'focus') return
@@ -747,8 +765,8 @@ const Phone = (() => {
       display.visible = !live && (standby || !!anim?.splash || (testing && current > 0.94))
       lightKeys(t)
       if (live && !panel) preparePanel()
-      const remaining = pose(t)
-      if (live) trackPanel(remaining)
+      const rim = pose(t)
+      if (live) trackPanel(rim)
       else if (!warmed && view === 'closed' && !testing) requestAnimationFrame(warmMenu)
     }
   }

@@ -220,7 +220,7 @@ function editView(h) {
     : ''
   layout(
     h.item ? 'Изменить' : habit ? 'Новая привычка' : 'Новая задача',
-    `<form>${common}${extra}<button class="btn primary">Сохранить</button>${remove}</form>`,
+    `<form class="itemForm">${common}${extra}<button class="btn primary">Сохранить</button>${remove}</form>`,
     'Сохранить',
     'submit',
   )

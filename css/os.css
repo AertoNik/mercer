@@ -269,6 +269,38 @@ label {
   font-size: 14px;
   font-weight: 500;
 }
+/* Keep native date/time pickers inside their column even with iOS intrinsic widths. */
+#page:has(> .itemForm) {
+  overflow-x: hidden;
+  touch-action: pan-y pinch-zoom;
+}
+.itemForm, .itemForm details {
+  min-width: 0;
+  max-width: 100%;
+}
+.itemForm label:has(> input:is([type=date], [type=time])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(65%, 190px));
+  align-items: center;
+}
+.itemForm input:is([type=date], [type=time]) {
+  min-inline-size: 0;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  padding-inline: 6px;
+}
+@supports (-webkit-touch-callout: none) {
+  .itemForm input:is([type=date], [type=time]) {
+    -webkit-appearance: none;
+    text-align: left;
+  }
+  .itemForm input::-webkit-date-and-time-value {
+    min-width: 0;
+    text-align: left;
+    margin: 0;
+  }
+}
 label:has(input[type='checkbox']),
 .flex {
   display: flex;
