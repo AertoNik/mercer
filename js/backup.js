@@ -42,8 +42,6 @@ function validate(data) {
   const cash = (v) => int(v) && v >= 0 && v <= 1e9
   const str = (v) => typeof v === 'string',
     bool = (v) => typeof v === 'boolean'
-  const validDay = (d) =>
-    str(d) && /^\d{4}-\d\d-\d\d$/.test(d) && day(date(d)) === d && d >= '1900' && d < '2200'
   const category = (i) => int(i) && i >= 0 && i < data.categories.length
   const days = (a) => arr(a) && a.every((n) => int(n) && n >= 0 && n < 7)
   const has = (o, k) => str(k) && Object.hasOwn(o, k)
@@ -133,7 +131,8 @@ function validate(data) {
     )
     if (list === data.diary)
       check(x.type === 'diary' && moods.includes(x.mood) && [x.good, x.improve, x.tomorrow].every(str))
-    else check(['note', 'list'].includes(x.type))
+    else check(['note', 'list'].includes(x.type) &&
+      (x.noteIcon === undefined || (int(x.noteIcon) && x.noteIcon >= 0 && x.noteIcon < noteIcons.length)))
   }
   for (let x of data.metrics) check(str(x.name) && num(x.value))
   for (let x of data.rewards) check(str(x.name) && cash(x.price))

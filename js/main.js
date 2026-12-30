@@ -308,7 +308,11 @@ page.onchange = (e) => {
     render()
     return
   }
-  if (e.target.name === 'jump' && e.target.value) {
+  if (e.target.name === 'jump') {
+    if (!validDay(e.target.value)) {
+      e.target.value = here().day
+      return toast('Проверьте дату и год от 1900 до 2199')
+    }
     here().day = e.target.value
     refresh()
   }

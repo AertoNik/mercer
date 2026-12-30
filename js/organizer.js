@@ -16,7 +16,12 @@ const units = {
   steps: 'Шаги',
   custom: 'Своё значение',
 }
-const moods = ['Спокойное', 'Отличное', 'Хорошее', 'Усталость', 'Грусть', 'Тревога']
+const moods = ['Спокойное', 'Отличное', 'Хорошее', 'Усталость', 'Грусть', 'Тревога', 'Вдохновение', 'Раздражение']
+// Stored by index. Keep the order stable for exports and previously saved notes.
+const noteIcons = ['Стикер', 'Скрепка', 'Кнопка', 'Конверт', 'Перо', 'Список', 'Папка', 'Идея']
+// Apply the same date limits during editing and when validating a backup.
+const validDay = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) &&
+  d >= '1900' && d < '2200' && day(date(d)) === d
 const byId = (list, id) => list.find((x) => x.id === id)
 const textValue = (f, k) => String(f.get(k) ?? '').trim()
 function required(f, k = 'name') {
@@ -266,7 +271,7 @@ function calendar(h) {
           : 'plan'
       : ''
   })
-  out += `<div class="pad"><div class="flex">${fieldDate('jump', d, '')}${act('Сегодня', 'day:' + today())}</div>${split('Заработок за день', money(income(d, d)))}${Market.calendar(d)}</div>`
+  out += `<div class="pad"><div class="calendarJump">${fieldDate('jump', d, '', 'aria-label="Перейти к дате"')}${act('Сегодня', 'day:' + today())}</div>${split('Заработок за день', money(income(d, d)))}${Market.calendar(d)}</div>`
   for (let kind of ['task', 'habit']) {
     let items = xs.filter((x) => x.kind === kind)
     out +=
@@ -312,7 +317,14 @@ function matchingEntries(h) {
     x.title, x.body, x.date, x.mood, x.good, x.improve, x.tomorrow, ...x.list.map(l => l.text),
   ].join(' ').toLowerCase().includes(query))
   items.sort((a, b) => diary ? b.date.localeCompare(a.date) : b.pin - a.pin || b.updated - a.updated)
-  return archiveRows(items, x => `<div class="row" data-entry="${x.id}">${act(`<b class="ellipsis">${x.pin ? '◆ ' : ''}${esc(x.title || x.body.slice(0, 40) || (x.type === 'list' ? 'Список' : 'Без заголовка'))}</b><small class="ellipsis">${esc(diary ? x.date + ' · ' + x.mood : x.type === 'list' ? x.list.filter((r) => r.checked).length + ' / ' + x.list.length : x.body.slice(0, 90) || short(x.date))}</small>`, 'write:' + x.type + ':' + x.id, 'content')}</div>`) || '<div class="empty" id="none">Нет записей</div>'
+  return archiveRows(items, x => {
+    const name = x.title || x.body.slice(0, 40) || (x.type === 'list' ? 'Список' : 'Без заголовка')
+    const detail = diary ? x.date + ' · ' + x.mood : x.type === 'list'
+      ? x.list.filter(r => r.checked).length + ' / ' + x.list.length : x.body.slice(0, 90) || short(x.date)
+    const icon = EntryArt.icon(diary, entryIndex(x, x.type))
+    const caption = `<span><b class="ellipsis">${x.pin ? '◆ ' : ''}${esc(name)}</b><small class="ellipsis">${esc(detail)}</small></span>`
+    return `<div class="row" data-entry="${esc(x.id)}">${act(icon + caption, 'write:' + x.type + ':' + x.id, 'content entryRow')}</div>`
+  }) || '<div class="empty" id="none">Нет записей</div>'
 }
 function filterEntries(q) {
   const h = here()
@@ -323,20 +335,44 @@ function filterEntries(q) {
 function listLine(v = { text: '', checked: false }) {
   return `<div class="row"><input type="checkbox" aria-label="Куплено" ${v.checked ? 'checked' : ''}><input type="text" value="${esc(v.text)}" aria-label="Пункт списка">${act('×', 'cut', '', 'aria-label="Удалить пункт"')}</div>`
 }
+function entryIndex(x, type) {
+  if (type === 'diary') return Math.max(0, moods.indexOf(x.mood))
+  return x.noteIcon ?? (type === 'list' ? 5 : 0)
+}
+function entryChoice(type, index) {
+  const diary = type === 'diary', labels = diary ? moods : noteIcons
+  const label = diary ? 'Настроение' : 'Значок'
+  const tile = i => EntryArt.icon(diary, i) + labels[i]
+  return `<input type="hidden" name="${diary ? 'mood' : 'noteIcon'}" value="${index}">
+    <details class="entryChoice"><summary>${label}<span>${tile(index)}</span></summary>
+    <div role="group" aria-label="${label}">${labels.map((_, i) =>
+      `<button type="button" data-entry-choice="${i}" aria-pressed="${i === index}">${tile(i)}</button>`
+    ).join('')}</div></details>`
+}
+function chooseEntryIcon(e) {
+  const button = e.target.closest('[data-entry-choice]')
+  if (!button) return
+  const picker = e.currentTarget, summary = picker.querySelector('summary')
+  const field = button.form.elements[here().type === 'diary' ? 'mood' : 'noteIcon']
+  if (field.value !== button.dataset.entryChoice) {
+    picker.querySelector('[aria-pressed=true]').setAttribute('aria-pressed', 'false')
+    button.setAttribute('aria-pressed', 'true')
+    summary.querySelector('span').replaceChildren(...Array.from(button.childNodes, n => n.cloneNode(true)))
+    field.value = button.dataset.entryChoice
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  picker.open = false
+  summary.focus({ preventScroll: true })
+  summary.scrollIntoView({ block: 'nearest' })
+}
 function writeView(h) {
   let diary = h.type === 'diary',
     list = h.type === 'list',
     x = byId(diary ? db.diary : db.notes, h.item) || { date: today(), list: [] }
   let out =
     input('Заголовок', 'title', x.title) +
-    (diary
-      ? `<div class="flex">${fieldDate('date', x.date)}${select(
-          'Настроение',
-          'mood',
-          moods.map((m) => m),
-          moods.indexOf(x.mood),
-        )}</div>`
-      : '')
+    (diary ? fieldDate('date', x.date) : '') +
+    entryChoice(h.type, entryIndex(x, h.type))
   if (list)
     out +=
       '<div id="lines">' +
@@ -354,16 +390,28 @@ function writeView(h) {
     'finish',
     'Автосохранение',
   )
+  page.querySelector('.entryChoice').onclick = chooseEntryIcon
+  if (diary) {
+    h.entryDay = x.date
+    page.querySelector('[name=date]').onchange = e => {
+      if (!validDay(e.target.value)) {
+        e.target.value = h.entryDay
+        toast('Проверьте дату. Сохранена прежняя дата.')
+      }
+    }
+  }
 }
 function saveText(form) {
   const h = here(),
     f = new FormData(form),
     diary = h.type === 'diary'
+  // Date pickers may emit an empty or partial date while a segment is being typed.
+  if (diary && validDay(f.get('date'))) h.entryDay = f.get('date')
   let v = {
     id: h.item,
     type: h.type,
     title: f.get('title'),
-    date: f.get('date') || today(),
+    date: diary ? h.entryDay : today(),
     body: f.get('body') || '',
     pin: f.has('pin'),
     updated: Date.now(),
@@ -376,6 +424,7 @@ function saveText(form) {
       improve: f.get('improve'),
       tomorrow: f.get('tomorrow'),
     })
+  else v.noteIcon = +f.get('noteIcon')
   for (let el of form.querySelectorAll('#lines .row'))
     v.list.push({ checked: el.children[0].checked, text: el.children[1].value })
   if (!v.id) {
@@ -505,6 +554,7 @@ async function organizerAction(a, b, c) {
       let t = date(h.day)
       t.setDate(1)
       t.setMonth(t.getMonth() + Number(b))
+      if (!validDay(day(t))) return toast('Выберите год от 1900 до 2199')
       h.day = day(t)
       refresh()
       break
